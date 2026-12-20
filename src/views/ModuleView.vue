@@ -1,5 +1,5 @@
 <script setup>
-import {computed,onBeforeUnmount,onMounted,reactive,ref,watch} from 'vue'
+import {computed,nextTick,onBeforeUnmount,onMounted,reactive,ref,watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {apiRequest} from '../api'
 import QRCode from 'qrcode'
@@ -68,10 +68,11 @@ async function startCamera(){
  if(!('BarcodeDetector' in window)){error.value='Tu navegador no permite escaneo QR automático. Pega el código manualmente.';return}
  try{
   cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})
+  cameraActive.value=true
+  await nextTick()
   video.value.srcObject=cameraStream
   await video.value.play()
   const detector=new window.BarcodeDetector({formats:['qr_code']})
-  cameraActive.value=true
   const detect=async()=>{
    if(!cameraActive.value)return
    try{
@@ -105,7 +106,7 @@ onBeforeUnmount(stopCamera)
  <div v-if="qrImage" class="qr-result"><img :src="qrImage" alt="Código QR del cliente"><p>Este código se genera una sola vez por seguridad.</p><button class="secondary-button" @click="downloadQr">Descargar QR</button></div>
  <div v-if="error" class="form-error module-alert">{{error}}</div><div v-if="success" class="success-alert">{{success}}</div>
  <div v-if="route.params.module==='compras'" class="module-panel">
-  <h2>1. Identificar cliente</h2><div class="inline-form"><input v-model="scanToken" placeholder="Pega el QR o código HC1:…"><button class="primary-button" @click="scan">Validar QR</button><button class="secondary-button" type="button" @click="cameraActive ? stopCamera() : startCamera()">{{cameraActive ? 'Cerrar cámara' : 'Escanear con cámara'}}</button></div><video v-if="cameraActive" ref="video" class="qr-camera" playsinline muted></video>
+  <h2>1. Identificar cliente</h2><div class="inline-form"><input v-model="scanToken" placeholder="Pega el QR o código HC1:…"><button class="primary-button" @click="scan">Validar QR</button><button class="secondary-button" type="button" @click="cameraActive ? stopCamera() : startCamera()">{{cameraActive ? 'Cerrar cámara' : 'Escanear con cámara'}}</button></div><video v-show="cameraActive" ref="video" class="qr-camera" playsinline muted></video>
   <div v-if="scanned" class="scanned-customer"><strong>{{scanned.name}}</strong><span>{{scanned.phone}}</span><span class="status-pill status-ok">Cliente validado</span></div>
   <h2>2. Detalle de compra</h2><form class="module-form" @submit.prevent="submit"><label>Sucursal<select v-model="form.branch_id" required><option value="">Seleccionar</option><option v-for="b in branches" :value="b.id" :key="b.id">{{b.name}}</option></select></label><label>Programa<select v-model="form.program_id" required><option value="">Seleccionar</option><option v-for="p in programs" :value="p.id" :key="p.id">{{p.name}}</option></select></label><label>Importe de compra (S/)<input v-model.number="form.amount" type="number" min=".01" step=".01" required></label><label>ID de producto (si el programa lo requiere)<input v-model="form.product_id" type="text" placeholder="Código o ID del producto"></label><label>Cantidad de unidades<input v-model.number="form.quantity" type="number" min="1" step="1" value="1"></label><button class="primary-button" :disabled="saving||!scanned">{{saving?'Procesando…':'Confirmar compra y calcular sellos'}}</button></form>
  </div>
