@@ -11,6 +11,7 @@ export async function apiRequest(path,options={}){
  const headers={Accept:'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{}),...(getBusinessId()?{'X-Business-Id':getBusinessId()}:{}),...(options.headers||{})}
  const response=await fetch(`${baseURL}/${path.replace(/^\//,'')}`,{...options,headers})
  const payload=await response.json().catch(()=>({}))
+ if(response.status===401&&token&&!path.startsWith('public/')){setAccessToken(null);window.location.replace('/login')}
  if(!response.ok){const validation=payload.errors?Object.values(payload.errors).flat().join(' '):'';const error=new Error(validation||payload.message||`Error HTTP ${response.status}`);error.status=response.status;error.payload=payload;throw error}
  return payload
 }
