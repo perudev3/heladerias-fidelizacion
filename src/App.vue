@@ -18,9 +18,10 @@ const navigation=[
  {label:'Personal',path:'/panel/personal',icon:'♟',business:true,admin:true},
  {label:'Afiliación QR',path:'/panel/afiliacion',icon:'▦',business:true,admin:true},
  {label:'Configuración',path:'/panel/configuracion',icon:'⚙',business:true,admin:true},
+ {label:'Mi perfil',path:'/panel/cuenta',icon:'◎'},
 ]
 const visibleNavigation=computed(()=>navigation.filter(item=>{
- if(isSuperAdmin.value)return Boolean(item.superadmin)||item.path==='/panel'
+ if(isSuperAdmin.value)return Boolean(item.superadmin)||['/panel','/panel/cuenta'].includes(item.path)
  if(item.superadmin)return false
  if(item.business&&userRole.value==='staff')return ['Clientes','Compras','Canjes'].includes(item.label)
  if(item.admin&&userRole.value==='manager')return item.label!=='Personal'
