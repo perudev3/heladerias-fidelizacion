@@ -5,6 +5,7 @@ import {apiRequest} from '../api'
 import QRCode from 'qrcode'
 const route=useRoute(),loading=ref(false),saving=ref(false),error=ref(''),success=ref(''),rows=ref([]),branches=ref([]),programs=ref([]),customers=ref([]),scanToken=ref(''),scanned=ref(null)
 const form=reactive({})
+const businessEditing=ref(null),businessHasAdmin=ref(false)
 const isStaff=JSON.parse(sessionStorage.getItem('heladerias_club_user')||'{}').role==='staff'
 let lastGeneratedSlug=''
 function slugify(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')}
@@ -26,7 +27,7 @@ const configs={
 const config=computed(()=>configs[route.params.module]||configs.clientes)
 const title=computed(()=>config.value.title)
 const dataRows=computed(()=>Array.isArray(rows.value)?rows.value:(rows.value?.data||[]))
-function clearForm(){qrImage.value='';lastGeneratedSlug='';Object.keys(form).forEach(k=>delete form[k]);config.value.fields.forEach(f=>form[f[0]]=f[2]==='number'?(f[0]==='amount_per_stamp'?10:f[0]==='stamps_per_reward'?10:''):f[2]==='select'?f[3][0]:'')}
+function clearForm(){qrImage.value='';lastGeneratedSlug='';businessEditing.value=null;businessHasAdmin.value=false;Object.keys(form).forEach(k=>delete form[k]);config.value.fields.forEach(f=>form[f[0]]=f[2]==='number'?(f[0]==='amount_per_stamp'?10:f[0]==='stamps_per_reward'?10:''):f[2]==='select'?f[3][0]:'')}
 async function load(){
  loading.value=true;error.value=''
  try{
@@ -39,6 +40,17 @@ async function load(){
   if(route.params.module==='tarjetas'){programs.value=(await apiRequest('business/programs')).filter(x=>x.is_active)}
  }catch(e){error.value=e.message||'No se pudo consultar la información.'}
  finally{loading.value=false}
+}
+function editBusiness(b){
+ businessEditing.value=b.id
+ const admin=b.users?.[0]||null
+ businessHasAdmin.value=Boolean(admin)
+ Object.assign(form,{
+  name:b.name||'',slug:b.slug||'',legal_name:b.legal_name||'',tax_id:b.tax_id||'',email:b.email||'',phone:b.phone||'',
+  branch_name:b.branches?.find(x=>x.code==='PRINCIPAL')?.name||b.branches?.[0]?.name||'Sucursal principal',
+  admin_name:admin?.name||'',admin_email:admin?.email||'',admin_phone:admin?.phone||'',admin_password:''
+ })
+ nextTick(()=>document.querySelector('#module-form')?.scrollIntoView({behavior:'smooth',block:'start'}))
 }
 async function submit(){
  saving.value=true;error.value='';success.value=''
@@ -57,8 +69,9 @@ async function submit(){
   if(body.program_id!==undefined)body.program_id=Number(body.program_id)
   if(body.stamp_cost!==undefined)body.stamp_cost=Number(body.stamp_cost)
   if(body.stock==='')body.stock=null
-  const result=await apiRequest(config.value.endpoint,{method:route.params.module==='configuracion'?'PATCH':'POST',body:JSON.stringify(body)})
-  if(route.params.module==='clientes'){qrImage.value=await QRCode.toDataURL(result.qr_payload,{width:240,margin:2});success.value='Cliente creado. Descarga o imprime este QR para entregárselo.'}else if(route.params.module==='negocios'){success.value='Heladería y administrador creados. Enlace de afiliación: '+window.location.origin+'/club/'+(result.business?.slug||result.slug)}else success.value=route.params.module==='configuracion'?'Configuración actualizada.':'Registro guardado correctamente.'
+  const businessEdit=route.params.module==='negocios'&&businessEditing.value
+  const result=await apiRequest(businessEdit?'admin/businesses/'+businessEditing.value:config.value.endpoint,{method:route.params.module==='configuracion'?'PATCH':businessEdit?'PATCH':'POST',body:JSON.stringify(body)})
+  if(route.params.module==='clientes'){qrImage.value=await QRCode.toDataURL(result.qr_payload,{width:240,margin:2});success.value='Cliente creado. Descarga o imprime este QR para entregárselo.'}else if(route.params.module==='negocios'){success.value=businessEdit?'Heladería, sucursal y administrador actualizados correctamente.':'Heladería y administrador creados. Enlace de afiliación: '+window.location.origin+'/club/'+(result.business?.slug||result.slug||body.slug)}else success.value=route.params.module==='configuracion'?'Configuración actualizada.':'Registro guardado correctamente.'
   clearForm();await load()
  }catch(e){error.value=e.message||'No se pudo guardar.'}
  finally{saving.value=false}
@@ -121,8 +134,8 @@ onBeforeUnmount(stopCamera)
   <div class="module-panel"><h2>Historial de canjes</h2><div v-if="loading">Cargando…</div><div v-else-if="dataRows.length" class="data-table-wrap"><table class="data-table"><thead><tr><th>Código</th><th>Cliente</th><th>Recompensa</th><th>Sellos</th><th>Fecha</th></tr></thead><tbody><tr v-for="x in dataRows" :key="x.id"><td>{{x.code}}</td><td>{{x.customer?.name}}</td><td>{{x.reward?.name}}</td><td>{{x.stamps_spent}}</td><td>{{x.redeemed_at}}</td></tr></tbody></table></div><div v-else class="empty-inline">Todavía no hay canjes.</div></div>
  </div>
  <div v-else-if="route.params.module==='negocios'" class="module-layout">
-  <div class="module-panel"><h2>Registrar heladería</h2><form id="module-form" class="module-form" @submit.prevent="submit"><label v-for="f in config.fields" :key="f[0]">{{f[1]}}<input v-model="form[f[0]]" :type="f[2]" :placeholder="f[0]==='slug'?'mi-heladeria':''" :required="!['admin_phone','legal_name','tax_id','phone'].includes(f[0])" :pattern="f[0]==='slug'?'[a-z0-9]+(?:-[a-z0-9]+)*':undefined" :title="f[0]==='slug'?'Solo minúsculas, números y guiones. Se genera automáticamente desde el nombre.':''"></label><small class="form-hint">El identificador se genera automáticamente a partir del nombre comercial. Puedes editarlo; utiliza minúsculas, números y guiones.</small><button class="primary-button" :disabled="saving">{{saving?'Creando…':'Crear negocio'}}</button></form></div>
-  <div class="module-panel"><div class="panel-heading"><div><h2>Heladerías registradas</h2><small>{{dataRows.length}} empresas en esta página</small></div><button class="secondary-button" @click="load">Actualizar lista</button></div><div v-if="loading">Cargando heladerías…</div><div v-else-if="dataRows.length" class="record-list"><article v-for="b in dataRows" :key="b.id"><div><strong>{{b.name}}</strong><small>{{b.email||'Sin correo'}} · {{b.slug}} · {{b.branches_count??b.branches?.length??0}} sucursal(es)</small><small v-if="b.phone">{{b.phone}}</small></div><span class="business-status">{{b.status==='active'?'Activo':'Inactivo'}}</span></article></div><div v-else class="empty-inline">Todavía no has registrado heladerías.</div></div>
+  <div class="module-panel"><h2>{{businessEditing ? "Editar heladería y administrador" : "Registrar heladería"}}</h2><form id="module-form" class="module-form" @submit.prevent="submit"><label v-for="f in config.fields" :key="f[0]">{{f[1]}}<input v-model="form[f[0]]" :type="f[2]" :placeholder="f[0]==='slug'?'mi-heladeria':''" :required="f[0]==='admin_password' ? (!businessEditing || !businessHasAdmin) : !['admin_phone','legal_name','tax_id','phone'].includes(f[0])" :pattern="f[0]==='slug'?'[a-z0-9]+(?:-[a-z0-9]+)*':undefined" :title="f[0]==='slug'?'Solo minúsculas, números y guiones. Se genera automáticamente desde el nombre.':''"></label><small class="form-hint">El identificador se genera automáticamente a partir del nombre comercial. Puedes editarlo; utiliza minúsculas, números y guiones.</small><button class="primary-button" :disabled="saving">{{saving?'Guardando…':businessEditing?'Guardar cambios':'Crear negocio'}}</button></form></div>
+  <div class="module-panel"><div class="panel-heading"><div><h2>Heladerías registradas</h2><small>{{dataRows.length}} empresas en esta página</small></div><button class="secondary-button" @click="load">Actualizar lista</button></div><div v-if="loading">Cargando heladerías…</div><div v-else-if="dataRows.length" class="record-list"><article v-for="b in dataRows" :key="b.id"><div><strong>{{b.name}}</strong><small>{{b.email||'Sin correo'}} · {{b.slug}} · {{b.branches_count??b.branches?.length??0}} sucursal(es)</small><small v-if="b.phone">{{b.phone}}</small></div><div class="business-row-actions"><span class="business-status">{{b.status==='active'?'Activo':'Inactivo'}}</span><button class="secondary-button" type="button" @click="editBusiness(b)">Editar</button></div></article></div><div v-else class="empty-inline">Todavía no has registrado heladerías.</div></div>
  </div>
  <div v-else class="module-layout">
   <div v-if="!(route.params.module==='clientes' && isStaff)" class="module-panel"><h2>Registrar</h2><form id="module-form" class="module-form" @submit.prevent="submit"><label v-for="f in config.fields" :key="f[0]">{{f[1]}}<select v-if="f[2]==='select'" v-model="form[f[0]]"><option v-for="o in f[3]" :key="o" :value="o">{{o}}</option></select><select v-else-if="f[2]==='program'" v-model="form[f[0]]"><option value="">Seleccionar</option><option v-for="p in programs" :key="p.id" :value="p.id">{{p.name}}</option></select><input v-else v-model="form[f[0]]" :type="f[2]" :required="!['description','email','birth_date','stock','phone'].includes(f[0])"></label><button class="primary-button" :disabled="saving">{{saving?'Guardando…':'Guardar'}}</button></form></div>
