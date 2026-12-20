@@ -73,3 +73,6 @@ button:disabled{cursor:not-allowed}
 .business-row-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
 .business-row-actions .secondary-button{padding:8px 13px}
 @media(max-width:620px){.business-row-actions{align-items:flex-end;flex-direction:column}.business-row-actions .secondary-button{width:100%}}
+
+/* Acceso destacado al QR de afiliación desde el panel del negocio */
+.affiliate-dashboard-card{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:18px;padding:19px 21px;background:#fff;border:1px solid #e8def3;border-radius:12px}.affiliate-dashboard-card strong{display:block;margin-top:6px;font:700 14px Manrope;color:#443653}.affiliate-dashboard-card p{margin:5px 0 0;color:#91899b;font-size:10px;line-height:1.6}.affiliate-dashboard-card .primary-button{white-space:nowrap}@media(max-width:600px){.affiliate-dashboard-card{align-items:stretch;flex-direction:column}.affiliate-dashboard-card .primary-button{text-align:center}}
