@@ -34,3 +34,38 @@ button:disabled{cursor:not-allowed}
 .customer-security-note{margin:18px 0 0!important;padding-top:13px;border-top:1px solid #f0edf2;font-size:9px!important;line-height:1.6!important;color:#aaa!important}
 @media(max-width:650px){.topbar-actions{gap:8px}.topbar-logout{padding:7px 8px;font-size:9px}.secure-label{display:none}.breadcrumb{font-size:10px}.customer-card{padding:23px 19px}.otp-display strong{font-size:30px}}
 @media(max-width:380px){.topbar-logout{font-size:8px;padding:7px 6px}.topbar{gap:7px}.customer-card h1{font-size:24px}}
+
+/* Afiliación y panel del cliente */
+.affiliate-layout{display:grid;grid-template-columns:minmax(260px,.9fr) minmax(0,1.1fr);gap:16px;align-items:stretch}
+.affiliate-qr-panel,.affiliate-link-panel{display:flex;flex-direction:column;align-items:flex-start;gap:13px}
+.affiliate-qr-panel h2,.affiliate-link-panel h2{font:800 20px Manrope;margin:0}
+.affiliate-qr-panel img{display:block;width:min(100%,300px);align-self:center;height:auto;padding:10px;background:#fff;border:1px solid #eee;border-radius:10px}
+.affiliate-qr-panel p,.affiliate-link-panel p{font-size:11px;line-height:1.7;color:#999}
+.affiliate-url{width:100%;padding:14px;border:1px dashed #d8c9eb;background:#faf8fc;color:#624d8e;border-radius:8px;font-size:12px;overflow-wrap:anywhere;line-height:1.6}
+.affiliate-link-panel .primary-button,.affiliate-link-panel .secondary-button{width:100%}
+.affiliate-tip{width:100%;margin-top:auto;padding:13px;background:#f8f6fb;border-radius:8px}
+.affiliate-tip strong{font-size:11px}.affiliate-tip p{margin:5px 0 0}
+.admin-management-layout{align-items:start}
+.customer-account-page{min-height:100vh;background:#f8f7f4;padding:20px max(15px,calc((100vw - 1050px)/2)) 45px}
+.customer-account-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.customer-account-header .mobile-login-brand{display:flex;margin:0}
+.customer-account-hero{padding:27px;background:#f1eafa;border-radius:14px;margin-bottom:16px}
+.customer-account-hero h1{font:800 29px Manrope;margin:8px 0}
+.customer-account-hero p{margin:0;color:#817b8c;font-size:12px}
+.customer-account-grid{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.2fr);gap:15px;margin-bottom:15px}
+.customer-account-card{padding:20px;background:#fff;border:1px solid #eeecf0;border-radius:12px;margin-bottom:15px;min-width:0}
+.customer-account-card h2{font:700 15px Manrope;margin:6px 0 0}
+.customer-account-card>p{font-size:10px;color:#999;line-height:1.6}
+.customer-qr-card{display:flex;flex-direction:column;align-items:center;text-align:center}
+.customer-qr-card img{width:min(100%,230px);height:auto;margin:12px 0}
+.customer-qr-card .primary-button{width:100%}
+.customer-cycle-list{display:grid;gap:13px;margin-top:15px}
+.customer-cycle-list article{display:grid;grid-template-columns:1fr auto;gap:7px;padding-bottom:12px;border-bottom:1px solid #f0edf2}
+.customer-cycle-list strong{font-size:11px}.customer-cycle-list small{display:block;font-size:9px;color:#999;margin-top:4px}.customer-cycle-list b{font:700 12px Manrope;color:#8065b9}
+.customer-progress-bar{grid-column:1/-1;height:7px;border-radius:9px;background:#eee9f3;overflow:hidden}
+.customer-progress-bar span{display:block;height:100%;background:#9476d2;border-radius:9px}
+.customer-reward-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px}
+.customer-reward-grid article{padding:13px;border:1px solid #eee;border-radius:9px}
+.customer-reward-grid strong{font-size:11px}.customer-reward-grid p{font-size:10px;color:#999;line-height:1.5}.customer-reward-grid span{font-size:10px;font-weight:700;color:#8065b9}
+.customer-account-foot{text-align:center;font-size:10px;color:#aaa}
+@media(max-width:760px){.affiliate-layout,.customer-account-grid{grid-template-columns:1fr}.customer-account-page{padding:15px}.customer-account-hero{padding:20px}.customer-account-hero h1{font-size:24px}}
