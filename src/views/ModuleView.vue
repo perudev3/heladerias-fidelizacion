@@ -2,18 +2,21 @@
 import {computed,onMounted,reactive,ref,watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {apiRequest} from '../api'
+import QRCode from 'qrcode'
 const route=useRoute(),loading=ref(false),saving=ref(false),error=ref(''),success=ref(''),rows=ref([]),branches=ref([]),programs=ref([]),customers=ref([]),scanToken=ref(''),scanned=ref(null)
 const form=reactive({})
+const qrImage=ref('')
 const configs={
- programas:{title:'Programas de fidelización',desc:'Define cómo se acumulan los sellos y cuándo se completa un ciclo.',endpoint:'business/programs',fields:[['name','Nombre','text'],['description','Descripción','text'],['earning_type','Tipo de acumulación','select',['amount','purchase']],['amount_per_stamp','Importe por sello (S/)','number'],['stamps_per_reward','Sellos para completar ciclo','number']]},
+ programas:{title:'Programas de fidelización',desc:'Define cómo se acumulan los sellos y cuándo se completa un ciclo.',endpoint:'business/programs',fields:[['name','Nombre','text'],['description','Descripción','text'],['earning_type','Tipo de acumulación','select',['amount','purchase','quantity','product']],['amount_per_stamp','Importe por sello (S/)','number'],['stamps_per_reward','Sellos para completar ciclo','number'],['product_ids','IDs de productos separados por coma (solo tipo producto)','text']]},
  clientes:{title:'Clientes',desc:'Registra clientes por negocio y genera su QR privado.',endpoint:'business/customers',fields:[['name','Nombre completo','text'],['phone','Teléfono','text'],['email','Correo','email'],['birth_date','Fecha de nacimiento','date']]},
  sucursales:{title:'Sucursales',desc:'Administra los locales que registran las compras.',endpoint:'business/branches',fields:[['name','Nombre','text'],['code','Código','text'],['address','Dirección','text'],['phone','Teléfono','text']]},
  recompensas:{title:'Recompensas',desc:'Configura los beneficios y el costo de canje en sellos.',endpoint:'business/rewards',fields:[['program_id','Programa','program'],['name','Nombre','text'],['description','Descripción','text'],['stamp_cost','Sellos necesarios','number'],['stock','Stock (vacío = ilimitado)','number']]},
  personal:{title:'Personal',desc:'Crea cuentas de acceso para administradores y colaboradores.',endpoint:'business/staff',fields:[['name','Nombre','text'],['email','Correo','email'],['phone','Teléfono','text'],['password','Contraseña temporal','password'],['role','Rol','select',['business_admin','manager','staff']]]},
  compras:{title:'Registrar compra',desc:'Escanea o ingresa el QR del cliente, verifica sus datos y confirma la compra.',endpoint:'business/purchases',fields:[]},
  tarjetas:{title:'Tarjetas y ciclos',desc:'Consulta los ciclos de fidelización y activa el siguiente ciclo cuando el cliente lo solicite.',endpoint:'business/customers',fields:[]},
- canjes:{title:'Canjes',desc:'Consulta recompensas canjeadas y registra nuevos canjes.',endpoint:'business/redemptions',fields:[]},
+ canjes:{title:'Canjes',desc:'Registra el canje de una recompensa y consulta el historial.',endpoint:'business/redemptions',fields:[['customer_id','ID del cliente','number'],['reward_id','ID de recompensa','number']]},
  negocios:{title:'Negocios',desc:'Crea y administra las heladerías de la plataforma.',endpoint:'admin/businesses',fields:[['name','Nombre comercial','text'],['slug','Identificador URL','text'],['legal_name','Razón social','text'],['tax_id','RUC','text'],['email','Correo','email'],['phone','Teléfono','text'],['branch_name','Sucursal principal','text']]},
+ configuracion:{title:'Configuración del negocio',desc:'Actualiza la información principal de tu heladería.',endpoint:'business/profile',fields:[['name','Nombre comercial','text'],['legal_name','Razón social','text'],['tax_id','RUC','text'],['email','Correo','email'],['phone','Teléfono','text']]},
 }
 const config=computed(()=>configs[route.params.module]||configs.clientes)
 const title=computed(()=>config.value.title)
@@ -23,6 +26,7 @@ async function load(){
  loading.value=true;error.value='';success.value=''
  try{
   if(route.params.module==='tarjetas'){const r=await apiRequest('business/customers?per_page=100');rows.value=r.data||[]}
+  else if(route.params.module==='configuracion'){const p=await apiRequest('business/profile');Object.assign(form,p)}
   else if(route.params.module==='compras'){const [r,b,p]=await Promise.all([apiRequest('business/purchases'),apiRequest('business/branches'),apiRequest('business/programs')]);rows.value=r.data||[];branches.value=b;programs.value=p}
   else if(route.params.module==='clientes'){const r=await apiRequest('business/customers?per_page=100');rows.value=r.data||[]}
   else if(route.params.module==='canjes'){const r=await apiRequest('business/redemptions');rows.value=r.data||[]}
@@ -36,18 +40,19 @@ async function submit(){
  try{
   if(route.params.module==='compras'){
    if(!scanned.value)throw new Error('Primero valida el QR del cliente.')
-   const payload={qr_token:scanToken.value.replace(/^HC1:/,''),branch_id:Number(form.branch_id),program_id:Number(form.program_id),amount:Number(form.amount),idempotency_key:crypto.randomUUID()}
+   const payload={qr_token:scanToken.value.replace(/^HC1:/,''),branch_id:Number(form.branch_id),program_id:Number(form.program_id),amount:Number(form.amount),idempotency_key:crypto.randomUUID(),details:{items:[{product_id:form.product_id||null,quantity:Number(form.quantity||1)}]}}
    const result=await apiRequest('business/purchases',{method:'POST',body:JSON.stringify(payload)})
    success.value=`Compra confirmada. Sellos otorgados: ${result.stamps_awarded}. Saldo sobrante: S/ ${result.remainder_amount}.`;scanned.value=null;scanToken.value='';clearForm();await load();return
   }
   const body={...form}
   if(body.amount_per_stamp!==undefined)body.amount_per_stamp=Number(body.amount_per_stamp)
+  if(body.product_ids!==undefined){body.rules={product_ids:String(body.product_ids).split(',').map(v=>v.trim()).filter(Boolean)};delete body.product_ids}
   if(body.stamps_per_reward!==undefined)body.stamps_per_reward=Number(body.stamps_per_reward)
   if(body.program_id!==undefined)body.program_id=Number(body.program_id)
   if(body.stamp_cost!==undefined)body.stamp_cost=Number(body.stamp_cost)
   if(body.stock==='')body.stock=null
-  const result=await apiRequest(config.value.endpoint,{method:'POST',body:JSON.stringify(body)})
-  success.value=route.params.module==='clientes'? `Cliente creado. QR: ${result.qr_payload}. Guarda este código y entrégalo al cliente.`:'Registro guardado correctamente.'
+  const result=await apiRequest(config.value.endpoint,{method:route.params.module==='configuracion'?'PATCH':'POST',body:JSON.stringify(body)})
+  if(route.params.module==='clientes'){qrImage.value=await QRCode.toDataURL(result.qr_payload,{width:240,margin:2});success.value='Cliente creado. Descarga o imprime este QR para entregárselo.'}else success.value=route.params.module==='configuracion'?'Configuración actualizada.':'Registro guardado correctamente.'
   clearForm();await load()
  }catch(e){error.value=e.message||'No se pudo guardar.'}
  finally{saving.value=false}
@@ -62,16 +67,19 @@ async function activate(customer){
  try{await apiRequest(`business/customers/${customer.id}/cycles/activate`,{method:'POST',body:JSON.stringify({program_id:program.id})});success.value=`Nuevo ciclo activado para ${customer.name}.`;await load()}catch(e){error.value=e.message}
 }
 function fieldValue(row,key){return row?.[key]??'—'}
+function scrollToForm(){document.querySelector('#module-form')?.scrollIntoView({behavior:'smooth'})}
+function downloadQr(){if(!qrImage.value)return;const a=document.createElement('a');a.href=qrImage.value;a.download='qr-cliente-heladeria.png';a.click()}
 watch(()=>route.params.module,()=>{clearForm();load()})
 onMounted(()=>{clearForm();load()})
 </script>
 <template><section class="page-content">
- <div class="page-heading"><div><span class="eyebrow">GESTIÓN DE HELADERÍA CLUB</span><h1>{{title}}<span>.</span></h1><p>{{config.desc}}</p></div><button v-if="!['compras','tarjetas','canjes','negocios'].includes(route.params.module)" class="primary-button" @click="document.querySelector('#module-form')?.scrollIntoView({behavior:'smooth'})">Nuevo registro</button></div>
+ <div class="page-heading"><div><span class="eyebrow">GESTIÓN DE HELADERÍA CLUB</span><h1>{{title}}<span>.</span></h1><p>{{config.desc}}</p></div><button v-if="!['compras','tarjetas','canjes','negocios'].includes(route.params.module)" class="primary-button" @click="scrollToForm">Nuevo registro</button></div>
+ <div v-if="qrImage" class="qr-result"><img :src="qrImage" alt="Código QR del cliente"><p>Este código se genera una sola vez por seguridad.</p><button class="secondary-button" @click="downloadQr">Descargar QR</button></div>
  <div v-if="error" class="form-error module-alert">{{error}}</div><div v-if="success" class="success-alert">{{success}}</div>
  <div v-if="route.params.module==='compras'" class="module-panel">
   <h2>1. Identificar cliente</h2><div class="inline-form"><input v-model="scanToken" placeholder="Pega el QR o código HC1:…"><button class="primary-button" @click="scan">Validar QR</button></div>
   <div v-if="scanned" class="scanned-customer"><strong>{{scanned.name}}</strong><span>{{scanned.phone}}</span><span class="status-pill status-ok">Cliente validado</span></div>
-  <h2>2. Detalle de compra</h2><form class="module-form" @submit.prevent="submit"><label>Sucursal<select v-model="form.branch_id" required><option value="">Seleccionar</option><option v-for="b in branches" :value="b.id" :key="b.id">{{b.name}}</option></select></label><label>Programa<select v-model="form.program_id" required><option value="">Seleccionar</option><option v-for="p in programs" :value="p.id" :key="p.id">{{p.name}}</option></select></label><label>Importe de compra (S/)<input v-model.number="form.amount" type="number" min=".01" step=".01" required></label><button class="primary-button" :disabled="saving||!scanned">{{saving?'Procesando…':'Confirmar compra y calcular sellos'}}</button></form>
+  <h2>2. Detalle de compra</h2><form class="module-form" @submit.prevent="submit"><label>Sucursal<select v-model="form.branch_id" required><option value="">Seleccionar</option><option v-for="b in branches" :value="b.id" :key="b.id">{{b.name}}</option></select></label><label>Programa<select v-model="form.program_id" required><option value="">Seleccionar</option><option v-for="p in programs" :value="p.id" :key="p.id">{{p.name}}</option></select></label><label>Importe de compra (S/)<input v-model.number="form.amount" type="number" min=".01" step=".01" required></label><label>ID de producto (si el programa lo requiere)<input v-model="form.product_id" type="text" placeholder="Código o ID del producto"></label><label>Cantidad de unidades<input v-model.number="form.quantity" type="number" min="1" step="1" value="1"></label><button class="primary-button" :disabled="saving||!scanned">{{saving?'Procesando…':'Confirmar compra y calcular sellos'}}</button></form>
  </div>
  <div v-else-if="route.params.module==='tarjetas'" class="module-panel"><div v-if="loading">Cargando clientes…</div><div v-else-if="dataRows.length" class="data-table-wrap"><table class="data-table"><thead><tr><th>Cliente</th><th>Teléfono</th><th>Estado</th><th>Acción</th></tr></thead><tbody><tr v-for="c in dataRows" :key="c.id"><td>{{c.name}}</td><td>{{c.phone}}</td><td>{{c.status}}</td><td><button class="secondary-button" @click="activate(c)">Activar ciclo</button></td></tr></tbody></table></div><div v-else class="empty-inline">No hay clientes registrados.</div></div>
  <div v-else-if="route.params.module==='canjes'" class="module-layout">
