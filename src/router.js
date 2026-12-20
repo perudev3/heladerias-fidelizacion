@@ -5,6 +5,8 @@ import DashboardView from './views/DashboardView.vue'
 import ModuleView from './views/ModuleView.vue'
 import CustomerQrView from './views/CustomerQrView.vue'
 import CustomerAccountView from './views/CustomerAccountView.vue'
+import AffiliateView from './views/AffiliateView.vue'
+import AdministratorsView from './views/AdministratorsView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -14,6 +16,8 @@ const router = createRouter({
     { path: '/club/:slug/mi-cuenta', name: 'customer-account', component: CustomerAccountView, meta: { customerAuth: true } },
     { path: '/', redirect: '/panel' },
     { path: '/panel', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
+    { path: '/panel/afiliacion', name: 'affiliate', component: AffiliateView, meta: { requiresAuth: true } },
+    { path: '/panel/administradores', name: 'administrators', component: AdministratorsView, meta: { requiresAuth: true } },
     { path: '/panel/:module', name: 'module', component: ModuleView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/panel' },
   ],
@@ -26,6 +30,13 @@ router.beforeEach((to) => {
   if (to.meta.customerAuth && !customerAuthenticated) return { name: 'customer-club', params: { slug: to.params.slug } }
   if (to.name === 'customer-club' && customerAuthenticated) return { name: 'customer-account', params: { slug: to.params.slug } }
   if (to.meta.requiresAuth && !authenticated) return { name: 'login' }
+  if (to.meta.requiresAuth && authenticated && to.name !== 'dashboard') {
+    const saved = JSON.parse(sessionStorage.getItem('heladerias_club_user') || '{}')
+    const module = to.params.module
+    if (saved.is_superadmin && !['negocios'].includes(module) && to.name !== 'administrators') return { name: 'dashboard' }
+    if (!saved.is_superadmin && ['negocios','administrators'].includes(module) || (!saved.is_superadmin && to.name === 'administrators')) return { name: 'dashboard' }
+    if (saved.role === 'staff' && !['clientes','compras','canjes'].includes(module)) return { name: 'dashboard' }
+  }
   if (to.meta.guestOnly && authenticated) return { name: 'dashboard' }
 })
 
