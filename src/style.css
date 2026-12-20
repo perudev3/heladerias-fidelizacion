@@ -69,3 +69,7 @@ button:disabled{cursor:not-allowed}
 .customer-reward-grid strong{font-size:11px}.customer-reward-grid p{font-size:10px;color:#999;line-height:1.5}.customer-reward-grid span{font-size:10px;font-weight:700;color:#8065b9}
 .customer-account-foot{text-align:center;font-size:10px;color:#aaa}
 @media(max-width:760px){.affiliate-layout,.customer-account-grid{grid-template-columns:1fr}.customer-account-page{padding:15px}.customer-account-hero{padding:20px}.customer-account-hero h1{font-size:24px}}
+
+.business-row-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.business-row-actions .secondary-button{padding:8px 13px}
+@media(max-width:620px){.business-row-actions{align-items:flex-end;flex-direction:column}.business-row-actions .secondary-button{width:100%}}
