@@ -27,11 +27,11 @@ async function load(){
  try{
   if(route.params.module==='tarjetas'){const r=await apiRequest('business/customers?per_page=100');rows.value=r.data||[]}
   else if(route.params.module==='configuracion'){const p=await apiRequest('business/profile');Object.assign(form,p)}
-  else if(route.params.module==='compras'){const [r,b,p]=await Promise.all([apiRequest('business/purchases'),apiRequest('business/branches'),apiRequest('business/programs')]);rows.value=r.data||[];branches.value=b;programs.value=p}
+  else if(route.params.module==='compras'){const [r,b,p]=await Promise.all([apiRequest('business/purchases'),apiRequest('business/branches'),apiRequest('business/programs')]);rows.value=r.data||[];branches.value=b.filter(x=>x.status==='active');programs.value=p.filter(x=>x.is_active)}
   else if(route.params.module==='clientes'){const r=await apiRequest('business/customers?per_page=100');rows.value=r.data||[]}
   else if(route.params.module==='canjes'){const r=await apiRequest('business/redemptions');rows.value=r.data||[]}
-  else {rows.value=await apiRequest(config.value.endpoint);if(route.params.module==='recompensas')programs.value=await apiRequest('business/programs')}
-  if(route.params.module==='tarjetas'){programs.value=await apiRequest('business/programs')}
+  else {rows.value=await apiRequest(config.value.endpoint);if(route.params.module==='recompensas')programs.value=(await apiRequest('business/programs')).filter(x=>x.is_active)}
+  if(route.params.module==='tarjetas'){programs.value=(await apiRequest('business/programs')).filter(x=>x.is_active)}
  }catch(e){error.value=e.message||'No se pudo consultar la información.'}
  finally{loading.value=false}
 }
