@@ -24,6 +24,7 @@ async function submit() {
     })
     if (!result.access_token) throw new Error('La API no devolvió un token de acceso.')
     setAccessToken(result.access_token)
+    sessionStorage.setItem('heladerias_club_user', JSON.stringify(result.user || {}))
     await router.replace('/panel')
   } catch (err) {
     error.value = err.status === 422 ? 'Credenciales incorrectas o cuenta inactiva.' : (err.message || 'No fue posible iniciar sesión.')
