@@ -1,7 +1,7 @@
 <script setup>
 import {computed,onMounted,ref} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
-import {apiRequest,setAccessToken} from './api'
+import {apiRequest,setAccessToken,getBusinessId,setBusinessId} from './api'
 const route=useRoute(),router=useRouter()
 const menuOpen=ref(false),signingOut=ref(false),isSuperAdmin=ref(false)
 const navigation=[
@@ -18,7 +18,7 @@ const navigation=[
  {label:'Configuración',path:'/panel/configuracion',icon:'⚙'},
 ]
 const activeLabel=computed(()=>navigation.find(item=>item.path===route.path)?.label||'Panel')
-onMounted(async()=>{try{const me=await apiRequest('me');isSuperAdmin.value=Boolean(me.user?.is_superadmin)}catch{}})
+onMounted(async()=>{try{const me=await apiRequest('me');isSuperAdmin.value=Boolean(me.user?.is_superadmin);if(me.businesses?.length&&!getBusinessId())setBusinessId(me.businesses[0].id)}catch{}})
 async function logout(){
  if(signingOut.value)return
  signingOut.value=true
