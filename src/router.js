@@ -37,9 +37,9 @@ router.beforeEach((to) => {
   if (to.meta.requiresAuth && authenticated && to.name !== 'dashboard') {
     const saved = JSON.parse(sessionStorage.getItem('heladerias_club_user') || '{}')
     const module = to.params.module
-    if (saved.is_superadmin && !['negocios'].includes(module) && to.name !== 'administrators') return { name: 'dashboard' }
+    if (saved.is_superadmin && !['negocios'].includes(module) && to.name !== 'administrators' && to.name !== 'account-settings') return { name: 'dashboard' }
     if (!saved.is_superadmin && ['negocios','administrators'].includes(module) || (!saved.is_superadmin && to.name === 'administrators')) return { name: 'dashboard' }
-    if (saved.role === 'staff' && !['clientes','compras','canjes'].includes(module)) return { name: 'dashboard' }
+    if (saved.role === 'staff' && !['clientes','compras','canjes'].includes(module) && to.name !== 'account-settings') return { name: 'dashboard' }
   }
   if (to.meta.guestOnly && authenticated) return { name: 'dashboard' }
 })
