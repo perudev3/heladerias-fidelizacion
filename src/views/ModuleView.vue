@@ -5,6 +5,9 @@ import {apiRequest} from '../api'
 import QRCode from 'qrcode'
 const route=useRoute(),loading=ref(false),saving=ref(false),error=ref(''),success=ref(''),rows=ref([]),branches=ref([]),programs=ref([]),customers=ref([]),scanToken=ref(''),scanned=ref(null)
 const form=reactive({})
+let lastGeneratedSlug=''
+function slugify(value){return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')}
+watch(()=>form.name,(name)=>{if(route.params.module!=='negocios')return;const next=slugify(name);if(!form.slug||form.slug===lastGeneratedSlug){form.slug=next;lastGeneratedSlug=next}})
 const qrImage=ref(''),cycleRows=ref([]),selectedCustomer=ref(null),video=ref(null),cameraActive=ref(false)
 let cameraStream=null,animationId=null
 const configs={
@@ -22,7 +25,7 @@ const configs={
 const config=computed(()=>configs[route.params.module]||configs.clientes)
 const title=computed(()=>config.value.title)
 const dataRows=computed(()=>Array.isArray(rows.value)?rows.value:(rows.value?.data||[]))
-function clearForm(){qrImage.value='';Object.keys(form).forEach(k=>delete form[k]);config.value.fields.forEach(f=>form[f[0]]=f[2]==='number'?(f[0]==='amount_per_stamp'?10:f[0]==='stamps_per_reward'?10:''):f[2]==='select'?f[3][0]:'')}
+function clearForm(){qrImage.value='';lastGeneratedSlug='';Object.keys(form).forEach(k=>delete form[k]);config.value.fields.forEach(f=>form[f[0]]=f[2]==='number'?(f[0]==='amount_per_stamp'?10:f[0]==='stamps_per_reward'?10:''):f[2]==='select'?f[3][0]:'')}
 async function load(){
  loading.value=true;error.value=''
  try{
@@ -46,6 +49,7 @@ async function submit(){
    success.value=`Compra confirmada. Sellos otorgados: ${result.stamps_awarded}. Saldo sobrante: S/ ${result.remainder_amount}.`;scanned.value=null;scanToken.value='';clearForm();await load();return
   }
   const body={...form}
+  if(route.params.module==='negocios')body.slug=slugify(body.slug||body.name)
   if(body.amount_per_stamp!==undefined)body.amount_per_stamp=Number(body.amount_per_stamp)
   if(body.product_ids!==undefined){body.rules={product_ids:String(body.product_ids).split(',').map(v=>v.trim()).filter(Boolean)};delete body.product_ids}
   if(body.stamps_per_reward!==undefined)body.stamps_per_reward=Number(body.stamps_per_reward)
@@ -115,7 +119,7 @@ onBeforeUnmount(stopCamera)
   <div class="module-panel"><h2>Registrar canje</h2><form class="module-form" @submit.prevent="submit"><label>Cliente<select v-model.number="form.customer_id" required><option value="">Seleccionar cliente</option><option v-for="c in customers" :key="c.id" :value="c.id">{{c.name}} · {{c.phone}} (ID {{c.id}})</option></select></label><label>Recompensa<select v-model.number="form.reward_id" required><option value="">Seleccionar recompensa</option><option v-for="w in programs" :key="w.id" :value="w.id">{{w.name}} · {{w.stamp_cost}} sellos</option></select></label><button class="primary-button" :disabled="saving">{{saving?'Procesando…':'Confirmar canje'}}</button></form><p class="form-hint">El servidor verificará el saldo, el stock y que la recompensa no haya sido canjeada en este ciclo.</p></div>
   <div class="module-panel"><h2>Historial de canjes</h2><div v-if="loading">Cargando…</div><div v-else-if="dataRows.length" class="data-table-wrap"><table class="data-table"><thead><tr><th>Código</th><th>Cliente</th><th>Recompensa</th><th>Sellos</th><th>Fecha</th></tr></thead><tbody><tr v-for="x in dataRows" :key="x.id"><td>{{x.code}}</td><td>{{x.customer?.name}}</td><td>{{x.reward?.name}}</td><td>{{x.stamps_spent}}</td><td>{{x.redeemed_at}}</td></tr></tbody></table></div><div v-else class="empty-inline">Todavía no hay canjes.</div></div>
  </div>
- <div v-else-if="route.params.module==='negocios'" class="module-panel"><form id="module-form" class="module-form" @submit.prevent="submit"><label v-for="f in config.fields" :key="f[0]">{{f[1]}}<input v-model="form[f[0]]" :type="f[2]" required></label><button class="primary-button" :disabled="saving">Crear negocio</button></form></div>
+ <div v-else-if="route.params.module==='negocios'" class="module-panel"><form id="module-form" class="module-form" @submit.prevent="submit"><label v-for="f in config.fields" :key="f[0]">{{f[1]}}<input v-model="form[f[0]]" :type="f[2]" :placeholder="f[0]==='slug'?'mi-heladeria':''" :required="true" :pattern="f[0]==='slug'?'[a-z0-9]+(?:-[a-z0-9]+)*':undefined" :title="f[0]==='slug'?'Solo minúsculas, números y guiones. Se genera automáticamente desde el nombre.':''"></label><small v-if="route.params.module==='negocios'" class="form-hint">El identificador se genera automáticamente a partir del nombre comercial. Puedes editarlo; utiliza minúsculas, números y guiones.</small><button class="primary-button" :disabled="saving">Crear negocio</button></form></div>
  <div v-else class="module-layout">
   <div class="module-panel"><h2>Registrar</h2><form id="module-form" class="module-form" @submit.prevent="submit"><label v-for="f in config.fields" :key="f[0]">{{f[1]}}<select v-if="f[2]==='select'" v-model="form[f[0]]"><option v-for="o in f[3]" :key="o" :value="o">{{o}}</option></select><select v-else-if="f[2]==='program'" v-model="form[f[0]]"><option value="">Seleccionar</option><option v-for="p in programs" :key="p.id" :value="p.id">{{p.name}}</option></select><input v-else v-model="form[f[0]]" :type="f[2]" :required="!['description','email','birth_date','stock','phone'].includes(f[0])"></label><button class="primary-button" :disabled="saving">{{saving?'Guardando…':'Guardar'}}</button></form></div>
   <div class="module-panel"><div class="panel-heading"><h2>Registros</h2><button class="secondary-button" @click="load">Actualizar</button></div><div v-if="loading">Cargando…</div><div v-else-if="dataRows.length" class="record-list"><article v-for="r in dataRows" :key="r.id"><div><strong>{{r.name||r.customer?.name||r.code||'Registro #'+r.id}}</strong><small>{{r.phone||r.description||r.role||r.program?.name||r.branch?.name||r.status||''}}</small></div><span v-if="r.is_active!==undefined" class="business-status">{{r.is_active?'Activo':'Inactivo'}}</span><span v-else class="record-id">#{{r.id}}</span></article></div><div v-else class="empty-inline">No hay registros todavía.</div></div>
