@@ -1,4 +1,4 @@
-const baseURL=(import.meta.env.VITE_API_BASE_URL||'').replace(/\\/$/,'')
+const baseURL=(import.meta.env.VITE_API_BASE_URL||'').replace(/\/$/,'')
 const TOKEN_KEY='heladerias_club_access_token', BUSINESS_KEY='heladerias_club_business_id'
 const CUSTOMER_TOKEN_KEY='heladerias_club_customer_token'
 export function getApiBaseUrl(){return baseURL}
@@ -10,10 +10,10 @@ export function setCustomerToken(token){if(token)sessionStorage.setItem(CUSTOMER
 export function getCustomerToken(){return sessionStorage.getItem(CUSTOMER_TOKEN_KEY)}
 async function request(path,options={},token=null){
  if(!baseURL)throw new Error('Falta configurar VITE_API_BASE_URL en Vercel.')
- const headers={Accept:'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{}),...(options.headers||{})}
- const response=await fetch(`${baseURL}/${path.replace(/^\\//,'')}`,{...options,headers})
+ const headers={Accept:'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:\`Bearer \${token}\`}:{}),...(options.headers||{})}
+ const response=await fetch(\`\${baseURL}/\${path.replace(/^\\//,'')}\`,{...options,headers})
  const payload=await response.json().catch(()=>({}))
- if(!response.ok){const validation=payload.errors?Object.values(payload.errors).flat().join(' '):'';const error=new Error(validation||payload.message||`Error HTTP ${response.status}`);error.status=response.status;error.payload=payload;throw error}
+ if(!response.ok){const validation=payload.errors?Object.values(payload.errors).flat().join(' '):'';const error=new Error(validation||payload.message||\`Error HTTP \${response.status}\`);error.status=response.status;error.payload=payload;throw error}
  return payload
 }
 export async function apiRequest(path,options={}){
