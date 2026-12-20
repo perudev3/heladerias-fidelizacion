@@ -7,20 +7,24 @@ const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
 const isSuperAdmin = ref(false)
+const isSuperAdmin = ref(false)
 const signingOut = ref(false)
 const navigation = [
   { label: 'Resumen', path: '/panel', icon: '▦' },
+  { label: 'Negocios', path: '/panel/negocios', icon: '⌂', superadmin: true },
   { label: 'Negocios', path: '/panel/negocios', icon: '⌂', superadmin: true },
   { label: 'Programas', path: '/panel/programas', icon: '✳' },
   { label: 'Tarjetas', path: '/panel/tarjetas', icon: '▤' },
   { label: 'Clientes', path: '/panel/clientes', icon: '♙' },
   { label: 'Compras', path: '/panel/compras', icon: '↗' },
   { label: 'Recompensas', path: '/panel/recompensas', icon: '◇' },
+  { label: 'Canjes', path: '/panel/canjes', icon: '✓' },
   { label: 'Sucursales', path: '/panel/sucursales', icon: '⌖' },
   { label: 'Personal', path: '/panel/personal', icon: '♧' },
   { label: 'Configuración', path: '/panel/configuracion', icon: '⚙' },
 ]
 const activeLabel = computed(() => navigation.find(item => item.path === route.path)?.label || 'Panel')
+onMounted(async () => { try { const me = await apiRequest('me'); isSuperAdmin.value = Boolean(me.user?.is_superadmin) } catch {} })
 onMounted(async () => { try { const me = await apiRequest('me'); isSuperAdmin.value = Boolean(me.user?.is_superadmin) } catch {} })
 
 async function logout() {
