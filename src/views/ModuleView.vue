@@ -6,7 +6,7 @@ import QRCode from 'qrcode'
 const route=useRoute(),loading=ref(false),saving=ref(false),error=ref(''),success=ref(''),rows=ref([]),branches=ref([]),programs=ref([]),customers=ref([]),scanToken=ref(''),scanned=ref(null)
 const form=reactive({})
 let lastGeneratedSlug=''
-function slugify(value){return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')}
+function slugify(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')}
 watch(()=>form.name,(name)=>{if(route.params.module!=='negocios')return;const next=slugify(name);if(!form.slug||form.slug===lastGeneratedSlug){form.slug=next;lastGeneratedSlug=next}})
 const qrImage=ref(''),cycleRows=ref([]),selectedCustomer=ref(null),video=ref(null),cameraActive=ref(false)
 let cameraStream=null,animationId=null
