@@ -3,7 +3,7 @@ import {computed,onMounted,ref} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {apiRequest,setAccessToken,getBusinessId,setBusinessId} from './api'
 const route=useRoute(),router=useRouter()
-const menuOpen=ref(false),signingOut=ref(false),isSuperAdmin=ref(false),userRole=ref('')
+const menuOpen=ref(false),signingOut=ref(false),isSuperAdmin=ref(false),userRole=ref(''),identityLoaded=ref(false)
 const navigation=[
  {label:'Resumen',path:'/panel',icon:'▦'},
  {label:'Negocios',path:'/panel/negocios',icon:'⌂',superadmin:true},
@@ -20,22 +20,29 @@ const navigation=[
  {label:'Configuración',path:'/panel/configuracion',icon:'⚙',business:true,admin:true},
  {label:'Mi perfil',path:'/panel/cuenta',icon:'◎'},
 ]
-const visibleNavigation=computed(()=>navigation.filter(item=>{
- if(isSuperAdmin.value)return Boolean(item.superadmin)||['/panel','/panel/cuenta'].includes(item.path)
- if(item.superadmin)return false
- if(item.business&&userRole.value==='staff')return ['Clientes','Compras','Canjes'].includes(item.label)
- if(item.admin&&userRole.value==='manager')return item.label!=='Personal'
- return true
-}))
+const visibleNavigation=computed(()=>{
+ if(isSuperAdmin.value)return navigation.filter(item=>item.superadmin||['/panel','/panel/cuenta'].includes(item.path))
+ const role=userRole.value
+ if(role==='staff')return navigation.filter(item=>['/panel','/panel/clientes','/panel/compras','/panel/canjes','/panel/cuenta'].includes(item.path))
+ if(role==='manager')return navigation.filter(item=>!item.superadmin&&item.business&&!['/panel/personal','/panel/afiliacion','/panel/configuracion'].includes(item.path)||['/panel','/panel/cuenta'].includes(item.path))
+ if(role==='business_admin')return navigation.filter(item=>!item.superadmin)
+ return navigation.filter(item=>['/panel','/panel/cuenta'].includes(item.path))
+})
 const activeLabel=computed(()=>navigation.find(item=>item.path===route.path)?.label||'Panel')
 onMounted(async()=>{
  try{
   const me=await apiRequest('me')
-  isSuperAdmin.value=Boolean(me.user?.is_superadmin)
-  userRole.value=me.user?.role||me.businesses?.[0]?.pivot?.role||'staff'
+  const rawSuperAdmin=me.user?.is_superadmin
+  isSuperAdmin.value=rawSuperAdmin===true||rawSuperAdmin===1||rawSuperAdmin==='1'
+  const membershipRole=me.businesses?.find(b=>String(b.id)===String(getBusinessId()))?.pivot?.role||me.businesses?.[0]?.pivot?.role
+  userRole.value=isSuperAdmin.value?'superadmin':(membershipRole||me.user?.role||'')
   sessionStorage.setItem('heladerias_club_user',JSON.stringify({...me.user,role:userRole.value,is_superadmin:isSuperAdmin.value}))
   if(!isSuperAdmin.value&&me.businesses?.length&&!me.businesses.some(b=>String(b.id)===String(getBusinessId())))setBusinessId(me.businesses[0].id)
- }catch{}
+ }catch{
+  const cached=JSON.parse(sessionStorage.getItem('heladerias_club_user')||'{}')
+  isSuperAdmin.value=cached.is_superadmin===true||cached.is_superadmin===1||cached.is_superadmin==='1'
+  userRole.value=isSuperAdmin.value?'superadmin':(cached.role||'')
+ }finally{identityLoaded.value=true}
 })
 async function logout(){
  if(signingOut.value)return
@@ -51,7 +58,7 @@ async function logout(){
   <aside class="sidebar" :class="{'sidebar-open':menuOpen}">
    <RouterLink to="/panel" class="brand" @click="menuOpen=false"><span class="brand-mark">✳</span><span><strong>heladería<span>club</span></strong><small>FIDELIZACIÓN DIGITAL</small></span></RouterLink>
    <div class="sidebar-caption">{{isSuperAdmin?'ADMINISTRACIÓN DE PLATAFORMA':'GESTIÓN DE HELADERÍA'}}</div>
-   <nav class="main-nav"><RouterLink v-for="item in visibleNavigation" :key="item.path" :to="item.path" class="nav-link" active-class="nav-active" :exact-active-class="item.path==='/panel'?'nav-active':''" @click="menuOpen=false"><span class="nav-icon">{{item.icon}}</span>{{item.label}}</RouterLink></nav>
+   <nav v-if="identityLoaded" class="main-nav"><RouterLink v-for="item in visibleNavigation" :key="item.path" :to="item.path" class="nav-link" active-class="nav-active" :exact-active-class="item.path==='/panel'?'nav-active':''" @click="menuOpen=false"><span class="nav-icon">{{item.icon}}</span>{{item.label}}</RouterLink></nav>
    <div class="sidebar-bottom"><div class="support-card"><strong>Centro de ayuda</strong><p>¿Necesitas ayuda con tu cuenta?</p><a href="mailto:soporte@heladeriaclub.pe">Contactar soporte ↗</a></div><button class="logout-button" :disabled="signingOut" @click="logout"><span>↪</span>{{signingOut?'Cerrando sesión…':'Cerrar sesión'}}</button></div>
   </aside>
   <main class="main-area">
