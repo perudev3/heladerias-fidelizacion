@@ -10,7 +10,7 @@ export function setCustomerToken(token){if(token)sessionStorage.setItem(CUSTOMER
 export function getCustomerToken(){return sessionStorage.getItem(CUSTOMER_TOKEN_KEY)}
 async function request(path,options={},token=null){
  if(!baseURL)throw new Error('Falta configurar VITE_API_BASE_URL en Vercel.')
- const headers={Accept:'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`:{}),...(options.headers||{})}
+ const headers={Accept:'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{}),...(options.headers||{})}
  const response=await fetch(`${baseURL}/${path.replace(/^\\//,'')}`,{...options,headers})
  const payload=await response.json().catch(()=>({}))
  if(!response.ok){const validation=payload.errors?Object.values(payload.errors).flat().join(' '):'';const error=new Error(validation||payload.message||`Error HTTP ${response.status}`);error.status=response.status;error.payload=payload;throw error}
