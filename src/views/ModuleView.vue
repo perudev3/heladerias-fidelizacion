@@ -62,7 +62,8 @@ async function scan(){
  try{const token=scanToken.value.trim().replace(/^HC1:/,'');if(!token)throw new Error('Ingresa el contenido del QR.');const r=await apiRequest('business/qr/scan',{method:'POST',body:JSON.stringify({qr_token:token})});scanned.value=r.customer;scanToken.value=token}
  catch(e){error.value=e.message||'QR no válido.'}
 }
-async function viewCycles(customer){try{selectedCustomer.value=customer;cycleRows.value=await apiRequest('business/customers/'+customer.id+'/cycles')}catch(e){error.value=e.message}}\nasync function activate(customer){
+async function viewCycles(customer){try{selectedCustomer.value=customer;cycleRows.value=await apiRequest('business/customers/'+customer.id+'/cycles')}catch(e){error.value=e.message}}
+async function activate(customer){
  const program=programs.value[0];if(!program){error.value='Primero crea un programa activo.';return}
  try{await apiRequest(`business/customers/${customer.id}/cycles/activate`,{method:'POST',body:JSON.stringify({program_id:program.id})});success.value=`Nuevo ciclo activado para ${customer.name}.`;await load()}catch(e){error.value=e.message}
 }
