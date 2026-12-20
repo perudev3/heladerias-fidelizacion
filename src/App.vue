@@ -9,6 +9,7 @@ const navigation=[
  {label:'Negocios',path:'/panel/negocios',icon:'⌂',superadmin:true},
  {label:'Administradores',path:'/panel/administradores',icon:'♙',superadmin:true},
  {label:'Programas',path:'/panel/programas',icon:'✳',business:true},
+ {label:'Productos',path:'/panel/productos',icon:'▣',business:true},
  {label:'Tarjetas',path:'/panel/tarjetas',icon:'▤',business:true},
  {label:'Clientes',path:'/panel/clientes',icon:'♧',business:true},
  {label:'Compras',path:'/panel/compras',icon:'↗',business:true},
