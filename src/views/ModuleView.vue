@@ -53,7 +53,7 @@ async function submit(){
   if(body.stamp_cost!==undefined)body.stamp_cost=Number(body.stamp_cost)
   if(body.stock==='')body.stock=null
   const result=await apiRequest(config.value.endpoint,{method:route.params.module==='configuracion'?'PATCH':'POST',body:JSON.stringify(body)})
-  if(route.params.module==='clientes'){qrImage.value=await QRCode.toDataURL(result.qr_payload,{width:240,margin:2});success.value='Cliente creado. Descarga o imprime este QR para entregárselo.'}else success.value=route.params.module==='configuracion'?'Configuración actualizada.':'Registro guardado correctamente.'
+  if(route.params.module==='clientes'){qrImage.value=await QRCode.toDataURL(result.qr_payload,{width:240,margin:2});success.value='Cliente creado. Descarga o imprime este QR para entregárselo.'}else if(route.params.module==='negocios'){success.value='Negocio creado. Enlace de registro de clientes: '+window.location.origin+'/club/'+result.slug}else success.value=route.params.module==='configuracion'?'Configuración actualizada.':'Registro guardado correctamente.'
   clearForm();await load()
  }catch(e){error.value=e.message||'No se pudo guardar.'}
  finally{saving.value=false}
