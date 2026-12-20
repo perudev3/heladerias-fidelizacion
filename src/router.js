@@ -7,6 +7,8 @@ import CustomerQrView from './views/CustomerQrView.vue'
 import CustomerAccountView from './views/CustomerAccountView.vue'
 import AffiliateView from './views/AffiliateView.vue'
 import AdministratorsView from './views/AdministratorsView.vue'
+import StaffView from './views/StaffView.vue'
+import AccountSettingsView from './views/AccountSettingsView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -18,6 +20,8 @@ const router = createRouter({
     { path: '/panel', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
     { path: '/panel/afiliacion', name: 'affiliate', component: AffiliateView, meta: { requiresAuth: true } },
     { path: '/panel/administradores', name: 'administrators', component: AdministratorsView, meta: { requiresAuth: true } },
+    { path: '/panel/personal', name: 'staff', component: StaffView, meta: { requiresAuth: true } },
+    { path: '/panel/cuenta', name: 'account-settings', component: AccountSettingsView, meta: { requiresAuth: true } },
     { path: '/panel/:module', name: 'module', component: ModuleView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/panel' },
   ],
