@@ -1,11 +1,12 @@
 <script setup>
-import {computed,onMounted,reactive,ref,watch} from 'vue'
+import {computed,onBeforeUnmount,onMounted,reactive,ref,watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {apiRequest} from '../api'
 import QRCode from 'qrcode'
 const route=useRoute(),loading=ref(false),saving=ref(false),error=ref(''),success=ref(''),rows=ref([]),branches=ref([]),programs=ref([]),customers=ref([]),scanToken=ref(''),scanned=ref(null)
 const form=reactive({})
-const qrImage=ref(''),cycleRows=ref([]),selectedCustomer=ref(null)
+const qrImage=ref(''),cycleRows=ref([]),selectedCustomer=ref(null),video=ref(null),cameraActive=ref(false)
+let cameraStream=null,animationId=null
 const configs={
  programas:{title:'Programas de fidelización',desc:'Define cómo se acumulan los sellos y cuándo se completa un ciclo.',endpoint:'business/programs',fields:[['name','Nombre','text'],['description','Descripción','text'],['earning_type','Tipo de acumulación','select',['amount','purchase','quantity','product']],['amount_per_stamp','Importe por sello (S/)','number'],['stamps_per_reward','Sellos para completar ciclo','number'],['product_ids','IDs de productos separados por coma (solo tipo producto)','text']]},
  clientes:{title:'Clientes',desc:'Registra clientes por negocio y genera su QR privado.',endpoint:'business/customers',fields:[['name','Nombre completo','text'],['phone','Teléfono','text'],['email','Correo','email'],['birth_date','Fecha de nacimiento','date']]},
@@ -62,6 +63,31 @@ async function scan(){
  try{const token=scanToken.value.trim().replace(/^HC1:/,'');if(!token)throw new Error('Ingresa el contenido del QR.');const r=await apiRequest('business/qr/scan',{method:'POST',body:JSON.stringify({qr_token:token})});scanned.value=r.customer;scanToken.value=token}
  catch(e){error.value=e.message||'QR no válido.'}
 }
+async function startCamera(){
+ error.value=''
+ if(!('BarcodeDetector' in window)){error.value='Tu navegador no permite escaneo QR automático. Pega el código manualmente.';return}
+ try{
+  cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})
+  video.value.srcObject=cameraStream
+  await video.value.play()
+  const detector=new window.BarcodeDetector({formats:['qr_code']})
+  cameraActive.value=true
+  const detect=async()=>{
+   if(!cameraActive.value)return
+   try{
+    const codes=await detector.detect(video.value)
+    if(codes.length){scanToken.value=codes[0].rawValue;stopCamera();await scan();return}
+   }catch{}
+   animationId=requestAnimationFrame(detect)
+  }
+  detect()
+ }catch(e){error.value='No se pudo acceder a la cámara. Revisa los permisos del navegador.';stopCamera()}
+}
+function stopCamera(){
+ cameraActive.value=false
+ if(animationId)cancelAnimationFrame(animationId)
+ if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null}
+}
 async function viewCycles(customer){try{selectedCustomer.value=customer;cycleRows.value=await apiRequest('business/customers/'+customer.id+'/cycles')}catch(e){error.value=e.message}}
 async function activate(customer){
  const program=programs.value[0];if(!program){error.value='Primero crea un programa activo.';return}
@@ -72,13 +98,14 @@ function scrollToForm(){document.querySelector('#module-form')?.scrollIntoView({
 function downloadQr(){if(!qrImage.value)return;const a=document.createElement('a');a.href=qrImage.value;a.download='qr-cliente-heladeria.png';a.click()}
 watch(()=>route.params.module,()=>{clearForm();load()})
 onMounted(()=>{clearForm();load()})
+onBeforeUnmount(stopCamera)
 </script>
 <template><section class="page-content">
  <div class="page-heading"><div><span class="eyebrow">GESTIÓN DE HELADERÍA CLUB</span><h1>{{title}}<span>.</span></h1><p>{{config.desc}}</p></div><button v-if="!['compras','tarjetas','canjes','negocios'].includes(route.params.module)" class="primary-button" @click="scrollToForm">Nuevo registro</button></div>
  <div v-if="qrImage" class="qr-result"><img :src="qrImage" alt="Código QR del cliente"><p>Este código se genera una sola vez por seguridad.</p><button class="secondary-button" @click="downloadQr">Descargar QR</button></div>
  <div v-if="error" class="form-error module-alert">{{error}}</div><div v-if="success" class="success-alert">{{success}}</div>
  <div v-if="route.params.module==='compras'" class="module-panel">
-  <h2>1. Identificar cliente</h2><div class="inline-form"><input v-model="scanToken" placeholder="Pega el QR o código HC1:…"><button class="primary-button" @click="scan">Validar QR</button></div>
+  <h2>1. Identificar cliente</h2><div class="inline-form"><input v-model="scanToken" placeholder="Pega el QR o código HC1:…"><button class="primary-button" @click="scan">Validar QR</button><button class="secondary-button" type="button" @click="cameraActive ? stopCamera() : startCamera()">{{cameraActive ? 'Cerrar cámara' : 'Escanear con cámara'}}</button></div><video v-if="cameraActive" ref="video" class="qr-camera" playsinline muted></video>
   <div v-if="scanned" class="scanned-customer"><strong>{{scanned.name}}</strong><span>{{scanned.phone}}</span><span class="status-pill status-ok">Cliente validado</span></div>
   <h2>2. Detalle de compra</h2><form class="module-form" @submit.prevent="submit"><label>Sucursal<select v-model="form.branch_id" required><option value="">Seleccionar</option><option v-for="b in branches" :value="b.id" :key="b.id">{{b.name}}</option></select></label><label>Programa<select v-model="form.program_id" required><option value="">Seleccionar</option><option v-for="p in programs" :value="p.id" :key="p.id">{{p.name}}</option></select></label><label>Importe de compra (S/)<input v-model.number="form.amount" type="number" min=".01" step=".01" required></label><label>ID de producto (si el programa lo requiere)<input v-model="form.product_id" type="text" placeholder="Código o ID del producto"></label><label>Cantidad de unidades<input v-model.number="form.quantity" type="number" min="1" step="1" value="1"></label><button class="primary-button" :disabled="saving||!scanned">{{saving?'Procesando…':'Confirmar compra y calcular sellos'}}</button></form>
  </div>
