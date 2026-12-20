@@ -34,12 +34,20 @@ router.beforeEach((to) => {
   if (to.meta.customerAuth && !customerAuthenticated) return { name: 'customer-club', params: { slug: to.params.slug } }
   if (to.name === 'customer-club' && customerAuthenticated) return { name: 'customer-account', params: { slug: to.params.slug } }
   if (to.meta.requiresAuth && !authenticated) return { name: 'login' }
-  if (to.meta.requiresAuth && authenticated && to.name !== 'dashboard') {
+  if (to.meta.requiresAuth && authenticated) {
     const saved = JSON.parse(sessionStorage.getItem('heladerias_club_user') || '{}')
+    const isSuperAdmin = saved.is_superadmin === true || saved.is_superadmin === 1 || saved.is_superadmin === '1'
+    const role = isSuperAdmin ? 'superadmin' : (saved.role || '')
     const module = to.params.module
-    if (saved.is_superadmin && !['negocios'].includes(module) && to.name !== 'administrators' && to.name !== 'account-settings') return { name: 'dashboard' }
-    if (!saved.is_superadmin && ['negocios','administrators'].includes(module) || (!saved.is_superadmin && to.name === 'administrators')) return { name: 'dashboard' }
-    if (saved.role === 'staff' && !['clientes','compras','canjes'].includes(module) && to.name !== 'account-settings') return { name: 'dashboard' }
+    if (isSuperAdmin) {
+      if (module && module !== 'negocios') return { name: 'dashboard' }
+      if (to.name === 'affiliate' || to.name === 'staff') return { name: 'dashboard' }
+    } else {
+      if (to.name === 'administrators' || module === 'negocios') return { name: 'dashboard' }
+      if (role === 'staff' && !['clientes','compras','canjes'].includes(module) && to.name !== 'dashboard' && to.name !== 'account-settings') return { name: 'dashboard' }
+      if (role === 'manager' && ['personal','afiliacion','configuracion'].includes(module)) return { name: 'dashboard' }
+      if (role === 'manager' && to.name === 'affiliate') return { name: 'dashboard' }
+    }
   }
   if (to.meta.guestOnly && authenticated) return { name: 'dashboard' }
 })
