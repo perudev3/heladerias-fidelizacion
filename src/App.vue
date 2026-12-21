@@ -53,15 +53,19 @@ async function loadIdentity(){
   userRole.value=isSuperAdmin.value?'superadmin':(membershipRole||me.user?.role||'')
   sessionStorage.setItem('heladerias_club_user',JSON.stringify({...me.user,role:userRole.value,is_superadmin:isSuperAdmin.value}))
  }catch{
-  const cached=JSON.parse(sessionStorage.getItem('heladerias_club_user')||'{}')
+  let cached={}
+  try{cached=JSON.parse(sessionStorage.getItem('heladerias_club_user')||'{}')}catch{}
   isSuperAdmin.value=cached.is_superadmin===true||cached.is_superadmin===1||cached.is_superadmin==='1'
   userRole.value=isSuperAdmin.value?'superadmin':(cached.role||'')
  }finally{identityLoaded.value=true}
 }
-watch(()=>route.name,async name=>{
- const protectedRoute=['dashboard','affiliate','administrators','staff','account-settings','module'].includes(name)
- if(!protectedRoute){identityLoaded.value=false;return}
- if(!getAccessToken()){identityLoaded.value=false;return}
+watch(()=>route.fullPath,async()=>{
+ if(!getAccessToken()){
+  isSuperAdmin.value=false
+  userRole.value=''
+  identityLoaded.value=true
+  return
+ }
  await loadIdentity()
 },{immediate:true})
 async function logout(){
