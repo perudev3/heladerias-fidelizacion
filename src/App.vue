@@ -1,7 +1,7 @@
 <script setup>
 import {computed,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
-import {apiRequest,setAccessToken,getBusinessId,setBusinessId} from './api'
+import {apiRequest,getAccessToken,setAccessToken,getBusinessId,setBusinessId} from './api'
 import AppIcon from './components/AppIcon.vue'
 import BrandLogo from './components/BrandLogo.vue'
 const route=useRoute(),router=useRouter()
@@ -59,14 +59,14 @@ async function loadIdentity(){
   userRole.value=isSuperAdmin.value?'superadmin':(cached.role||'')
  }finally{identityLoaded.value=true}
 }
-watch(()=>route.fullPath,async()=>{
- if(!getAccessToken()){
-  isSuperAdmin.value=false
-  userRole.value=''
-  identityLoaded.value=true
-  return
- }
- await loadIdentity()
+// El rol se consulta una sola vez por sesión: al abrir la app y cada vez que cambia el token (login/logout).
+let identityToken=null
+watch(()=>route.fullPath,()=>{
+ const token=getAccessToken()
+ if(!token){identityToken=null;isSuperAdmin.value=false;userRole.value='';identityLoaded.value=false;return}
+ if(token===identityToken)return
+ identityToken=token
+ loadIdentity()
 },{immediate:true})
 async function logout(){
  if(signingOut.value)return
