@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiRequest, setAccessToken } from '../api'
+import BrandLogo from '../components/BrandLogo.vue'
+import AppIcon from '../components/AppIcon.vue'
 
 const router = useRouter()
 const login = ref('')
@@ -37,25 +39,29 @@ async function submit() {
 <template>
   <main class="login-page">
     <section class="login-aside">
-      <div class="login-brand"><span class="brand-mark">✳</span><span><strong>heladería<span>club</span></strong><small>FIDELIZACIÓN DIGITAL</small></span></div>
-      <div class="login-message"><span class="eyebrow">UNA FORMA MÁS DULCE DE CRECER</span><h1>Haz que cada visita cuente<span>.</span></h1><p>Administra la fidelización de tu heladería desde un solo lugar.</p><div class="login-decoration"><span>✳</span><span>♡</span><span>✦</span></div></div>
-      <small class="login-copyright">© 2026 Heladería Club</small>
+      <h1>Cada visita<br>los trae <em>de vuelta.</em></h1>
+      <p>Administra los sellos, premios y clientes de tu heladería desde un solo lugar.</p>
+      <ol class="loop-steps">
+        <li><span><AppIcon name="pin" /></span><div><strong>Visita</strong><small>Tu cliente muestra su QR en el mostrador.</small></div></li>
+        <li><span><AppIcon name="star" /></span><div><strong>Acumula</strong><small>Cada compra suma sellos a su tarjeta.</small></div></li>
+        <li><span><AppIcon name="gift" /></span><div><strong>Disfruta</strong><small>Canjea su premio y vuelve a empezar.</small></div></li>
+      </ol>
+      <small class="login-copyright">© 2026 LOOPI CLUB</small>
     </section>
     <section class="login-content">
       <div class="login-card">
-        <div class="mobile-login-brand"><span class="brand-mark">✳</span><strong>heladería<span>club</span></strong></div>
-        <span class="eyebrow">BIENVENIDO DE NUEVO</span>
+        <BrandLogo />
         <h2>Iniciar sesión</h2>
-        <p class="login-subtitle">Ingresa a tu cuenta para continuar.</p>
-        <form @submit.prevent="submit">
-          <label for="login">Correo electrónico o teléfono</label>
-          <input id="login" v-model.trim="login" type="text" autocomplete="username" placeholder="tu@heladeria.com" :disabled="loading" required>
-          <div class="password-label"><label for="password">Contraseña</label></div>
-          <div class="password-wrap"><input id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Tu contraseña" :disabled="loading" required><button type="button" @click="showPassword = !showPassword">{{ showPassword ? 'Ocultar' : 'Mostrar' }}</button></div>
-          <div v-if="error" class="form-error" role="alert">{{ error }}</div>
-          <button class="login-submit" type="submit" :disabled="loading">{{ loading ? 'Verificando acceso…' : 'Ingresar a mi cuenta' }} <span>→</span></button>
+        <p class="muted">Ingresa a tu cuenta para continuar.</p>
+        <form class="form" @submit.prevent="submit">
+          <label for="login">Correo electrónico o teléfono
+            <input id="login" v-model.trim="login" type="text" autocomplete="username" placeholder="tu@heladeria.com" :disabled="loading" required></label>
+          <label for="password">Contraseña
+            <span class="input-action"><input id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Tu contraseña" :disabled="loading" required><button type="button" @click="showPassword = !showPassword">{{ showPassword ? 'Ocultar' : 'Mostrar' }}</button></span></label>
+          <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
+          <button class="button button-primary button-block" type="submit" :disabled="loading">{{ loading ? 'Verificando acceso…' : 'Ingresar a mi cuenta' }}</button>
         </form>
-        <p class="login-footnote">Acceso exclusivo para administradores y personal autorizado.</p>
+        <p class="hint center">Acceso exclusivo para administradores y personal autorizado.</p>
       </div>
     </section>
   </main>

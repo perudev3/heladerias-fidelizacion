@@ -2,24 +2,26 @@
 import {computed,onMounted,ref} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {apiRequest,setAccessToken,getBusinessId,setBusinessId} from './api'
+import AppIcon from './components/AppIcon.vue'
+import BrandLogo from './components/BrandLogo.vue'
 const route=useRoute(),router=useRouter()
 const menuOpen=ref(false),signingOut=ref(false),isSuperAdmin=ref(false),userRole=ref(''),identityLoaded=ref(false)
 const navigation=[
- {label:'Resumen',path:'/panel',icon:'▦'},
- {label:'Negocios',path:'/panel/negocios',icon:'⌂',superadmin:true},
- {label:'Administradores',path:'/panel/administradores',icon:'♙',superadmin:true},
- {label:'Programas',path:'/panel/programas',icon:'✳',business:true},
- {label:'Productos',path:'/panel/productos',icon:'▣',business:true},
- {label:'Tarjetas',path:'/panel/tarjetas',icon:'▤',business:true},
- {label:'Clientes',path:'/panel/clientes',icon:'♧',business:true},
- {label:'Compras',path:'/panel/compras',icon:'↗',business:true},
- {label:'Recompensas',path:'/panel/recompensas',icon:'◇',business:true},
- {label:'Canjes',path:'/panel/canjes',icon:'✓',business:true},
- {label:'Sucursales',path:'/panel/sucursales',icon:'⌖',business:true},
- {label:'Personal',path:'/panel/personal',icon:'♟',business:true,admin:true},
- {label:'Afiliación QR',path:'/panel/afiliacion',icon:'▦',business:true,admin:true},
- {label:'Configuración',path:'/panel/configuracion',icon:'⚙',business:true,admin:true},
- {label:'Mi perfil',path:'/panel/cuenta',icon:'◎'},
+ {label:'Resumen',path:'/panel',icon:'home'},
+ {label:'Negocios',path:'/panel/negocios',icon:'store',superadmin:true},
+ {label:'Administradores',path:'/panel/administradores',icon:'shield',superadmin:true},
+ {label:'Programas',path:'/panel/programas',icon:'sparkle',business:true},
+ {label:'Productos',path:'/panel/productos',icon:'cone',business:true},
+ {label:'Tarjetas',path:'/panel/tarjetas',icon:'card',business:true},
+ {label:'Clientes',path:'/panel/clientes',icon:'users',business:true},
+ {label:'Compras',path:'/panel/compras',icon:'receipt',business:true},
+ {label:'Recompensas',path:'/panel/recompensas',icon:'gift',business:true},
+ {label:'Canjes',path:'/panel/canjes',icon:'ticket',business:true},
+ {label:'Sucursales',path:'/panel/sucursales',icon:'pin',business:true},
+ {label:'Personal',path:'/panel/personal',icon:'team',business:true,admin:true},
+ {label:'Afiliación QR',path:'/panel/afiliacion',icon:'qr',business:true,admin:true},
+ {label:'Configuración',path:'/panel/configuracion',icon:'settings',business:true,admin:true},
+ {label:'Mi perfil',path:'/panel/cuenta',icon:'user'},
 ]
 const visibleNavigation=computed(()=>{
  if(isSuperAdmin.value)return navigation.filter(item=>item.superadmin||['/panel','/panel/cuenta'].includes(item.path))
@@ -28,6 +30,10 @@ const visibleNavigation=computed(()=>{
  if(role==='manager')return navigation.filter(item=>!item.superadmin&&item.business&&!['/panel/personal','/panel/afiliacion','/panel/configuracion'].includes(item.path)||['/panel','/panel/cuenta'].includes(item.path))
  if(role==='business_admin')return navigation.filter(item=>!item.superadmin)
  return navigation.filter(item=>['/panel','/panel/cuenta'].includes(item.path))
+})
+const quickNavigation=computed(()=>{
+ const wanted=isSuperAdmin.value?['/panel','/panel/negocios','/panel/administradores']:['/panel','/panel/compras','/panel/clientes','/panel/afiliacion','/panel/canjes']
+ return wanted.map(path=>visibleNavigation.value.find(item=>item.path===path)).filter(Boolean).slice(0,4)
 })
 const activeLabel=computed(()=>navigation.find(item=>item.path===route.path)?.label||'Panel')
 onMounted(async()=>{
@@ -55,20 +61,24 @@ async function logout(){
 <template>
  <router-view v-if="['login','customer-club','customer-account'].includes(route.name)" />
  <div v-else class="app-shell">
-  <div v-if="menuOpen" class="mobile-scrim" @click="menuOpen=false"></div>
-  <aside class="sidebar" :class="{'sidebar-open':menuOpen}">
-   <RouterLink to="/panel" class="brand" @click="menuOpen=false"><span class="brand-mark">✳</span><span><strong>heladería<span>club</span></strong><small>FIDELIZACIÓN DIGITAL</small></span></RouterLink>
-   <div class="sidebar-caption">{{isSuperAdmin?'ADMINISTRACIÓN DE PLATAFORMA':'GESTIÓN DE HELADERÍA'}}</div>
-   <nav v-if="identityLoaded" class="main-nav"><RouterLink v-for="item in visibleNavigation" :key="item.path" :to="item.path" class="nav-link" active-class="nav-active" :exact-active-class="item.path==='/panel'?'nav-active':''" @click="menuOpen=false"><span class="nav-icon">{{item.icon}}</span>{{item.label}}</RouterLink></nav>
-   <div class="sidebar-bottom"><div class="support-card"><strong>Centro de ayuda</strong><p>¿Necesitas ayuda con tu cuenta?</p><a href="mailto:soporte@heladeriaclub.pe">Contactar soporte ↗</a></div><button class="logout-button" :disabled="signingOut" @click="logout"><span>↪</span>{{signingOut?'Cerrando sesión…':'Cerrar sesión'}}</button></div>
+  <div v-if="menuOpen" class="scrim" @click="menuOpen=false"></div>
+  <aside class="sidebar" :class="{'is-open':menuOpen}">
+   <RouterLink to="/panel" class="sidebar-brand" aria-label="Ir al resumen" @click="menuOpen=false"><BrandLogo /></RouterLink>
+   <p class="sidebar-caption">{{isSuperAdmin?'Plataforma':'Tu heladería'}}</p>
+   <nav v-if="identityLoaded" class="main-nav"><RouterLink v-for="item in visibleNavigation" :key="item.path" :to="item.path" class="nav-link" :active-class="item.path==='/panel'?'':'is-active'" exact-active-class="is-active" @click="menuOpen=false"><AppIcon :name="item.icon" />{{item.label}}</RouterLink></nav>
+   <div class="sidebar-bottom"><p>¿Necesitas ayuda?<a href="mailto:soporte@heladeriaclub.pe">Contactar soporte</a></p><button class="nav-link" :disabled="signingOut" @click="logout"><AppIcon name="logout" />{{signingOut?'Cerrando sesión…':'Cerrar sesión'}}</button></div>
   </aside>
   <main class="main-area">
    <header class="topbar">
-    <button class="menu-toggle" aria-label="Abrir menú" :aria-expanded="menuOpen" @click="menuOpen=!menuOpen">☰</button>
-    <div class="breadcrumb">Heladería Club <span>/</span> <strong>{{activeLabel}}</strong></div>
-    <div class="topbar-actions"><div class="secure-label"><span></span> Sesión protegida</div><button class="topbar-logout" :disabled="signingOut" @click="logout">{{signingOut?'Saliendo…':'Cerrar sesión ↗'}}</button></div>
+    <button class="icon-button menu-toggle" aria-label="Abrir menú" :aria-expanded="menuOpen" @click="menuOpen=!menuOpen"><AppIcon name="menu" /></button>
+    <strong class="topbar-title">{{activeLabel}}</strong>
+    <RouterLink to="/panel/cuenta" class="icon-button" aria-label="Mi perfil"><AppIcon name="user" /></RouterLink>
    </header>
    <router-view />
   </main>
+  <nav v-if="identityLoaded" class="bottom-nav" aria-label="Accesos rápidos">
+   <RouterLink v-for="item in quickNavigation" :key="item.path" :to="item.path" :active-class="item.path==='/panel'?'':'is-active'" exact-active-class="is-active"><AppIcon :name="item.icon" /><span>{{item.path==='/panel/afiliacion'?'Mi QR':item.label}}</span></RouterLink>
+   <button type="button" @click="menuOpen=true"><AppIcon name="menu" /><span>Más</span></button>
+  </nav>
  </div>
 </template>

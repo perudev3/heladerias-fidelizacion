@@ -1,13 +1,30 @@
 <script setup>
-import {onMounted,ref} from 'vue'
+import {computed,onMounted,ref} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import QRCode from 'qrcode'
 import {customerRequest,setCustomerToken} from '../api'
+import {money,dateTime,label,initial} from '../format'
+import mascota from '../assets/loopi-mascota.webp'
+import AppIcon from '../components/AppIcon.vue'
+import BrandLogo from '../components/BrandLogo.vue'
+import EmptyState from '../components/EmptyState.vue'
+import StampCard from '../components/StampCard.vue'
 const route=useRoute(),router=useRouter()
 const loading=ref(true),error=ref(''),data=ref(null),qrImage=ref('')
-const money=v=>new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(Number(v||0))
-const stampSlots=cycle=>Array.from({length:Math.min(30,Math.max(1,Number(cycle.program?.stamps_per_reward||10)))},(_,i)=>i+1)
-const progressPercent=cycle=>Math.min(100,Math.round((Number(cycle.stamps||0)/Math.max(1,Number(cycle.program?.stamps_per_reward||10)))*100))
+const tab=ref('card')
+const tabs=[{id:'card',label:'Mi tarjeta',icon:'card'},{id:'rewards',label:'Premios',icon:'gift'},{id:'activity',label:'Actividad',icon:'clock'},{id:'qr',label:'Mi QR',icon:'qr'}]
+// Misma regla que usa la API al canjear: último ciclo activo o completado del programa, saldo suficiente, stock y sin canje previo en ese ciclo.
+const rewards=computed(()=>(data.value?.rewards||[]).map(r=>{
+ const cycle=(data.value.cycles||[]).filter(c=>c.program_id===r.program_id&&['active','completed'].includes(c.status)).sort((x,y)=>y.id-x.id)[0]
+ const stamps=Number(cycle?.stamps||0),cost=Number(r.stamp_cost)
+ const used=Boolean(cycle)&&(data.value.redemptions||[]).some(x=>x.reward_id===r.id&&x.cycle_id===cycle.id)
+ const soldOut=r.stock!==null&&r.stock!==undefined&&Number(r.stock)<1
+ return {...r,used,soldOut,ready:Boolean(cycle)&&!used&&!soldOut&&stamps>=cost,missing:Math.max(0,cost-stamps),percent:Math.min(100,Math.round(stamps/Math.max(1,cost)*100))}
+}).sort((x,y)=>Number(y.ready)-Number(x.ready)||x.missing-y.missing))
+const readyRewards=computed(()=>rewards.value.filter(r=>r.ready))
+const nextReward=computed(()=>rewards.value.find(r=>!r.ready&&!r.used&&!r.soldOut))
+const openCycles=computed(()=>(data.value?.cycles||[]).filter(c=>c.status==='active'||c.status==='completed'))
+const totalStamps=computed(()=>openCycles.value.reduce((n,c)=>n+Number(c.stamps||0),0))
 async function load(){
  loading.value=true;error.value=''
  try{
@@ -17,7 +34,7 @@ async function load(){
  }catch(e){error.value=e.message||'No se pudo cargar tu cuenta.'}
  finally{loading.value=false}
 }
-function downloadQr(){if(!qrImage.value)return;const a=document.createElement('a');a.href=qrImage.value;a.download='mi-qr-heladeria-club.png';a.click()}
+function downloadQr(){if(!qrImage.value)return;const a=document.createElement('a');a.href=qrImage.value;a.download='mi-qr-loopi-club.png';a.click()}
 async function logout(){
  try{await customerRequest('customer/logout',{method:'POST'})}catch{}
  setCustomerToken(null);sessionStorage.removeItem('heladerias_club_customer_qr')
@@ -26,21 +43,57 @@ async function logout(){
 onMounted(load)
 </script>
 <template>
- <main class="customer-account-page">
-  <header class="customer-account-header"><div class="mobile-login-brand"><span class="brand-mark">✳</span><strong>heladería<span>club</span></strong></div><button class="secondary-button" @click="logout">Cerrar sesión</button></header>
-  <section v-if="loading" class="customer-account-card"><span class="loader"></span><strong>Cargando tu tarjeta…</strong></section>
-  <section v-else-if="error" class="customer-account-card"><h1>No pudimos abrir tu cuenta</h1><p>{{error}}</p><button class="primary-button" @click="load">Reintentar</button></section>
+ <main class="club">
+  <header class="club-header"><BrandLogo /><button class="button button-secondary button-small" @click="logout"><AppIcon name="logout" :size="16" />Salir</button></header>
+  <EmptyState v-if="loading" loading title="Cargando tu tarjeta…" />
+  <EmptyState v-else-if="error" tone="is-error" title="No pudimos abrir tu cuenta" :text="error"><button class="button button-primary" @click="load">Reintentar</button></EmptyState>
   <template v-else-if="data">
-   <section class="customer-account-hero"><span class="eyebrow">TU CUENTA DE FIDELIZACIÓN</span><h1>¡Hola, {{data.customer?.name}}!</h1><p>{{data.business?.name}} · {{data.customer?.phone}}</p></section>
-   <div class="customer-account-grid">
-    <section class="customer-account-card customer-qr-card"><span class="eyebrow">TU CÓDIGO PERSONAL</span><img v-if="qrImage" :src="qrImage" alt="Tu código QR personal"><p>Muéstralo al personal antes de registrar tu compra.</p><button class="primary-button" @click="downloadQr">Descargar mi QR</button></section>
-    <section class="customer-account-card customer-loyalty-card"><div class="customer-loyalty-heading"><div><span class="eyebrow">TU AVANCE</span><h2>Tu colección de sellos</h2><p>Completa tu tarjeta y disfruta tus recompensas.</p></div><span class="customer-loyalty-spark">✳</span></div><div v-if="data.cycles?.length" class="customer-cycle-list"><article v-for="cycle in data.cycles" :key="cycle.id" class="customer-cycle-progress"><div class="customer-cycle-title"><div><strong>{{cycle.program?.name||'Programa de sellos'}}</strong><small>Ciclo {{cycle.cycle_number}} · {{cycle.status==='active'?'En curso':cycle.status==='completed'?'Completado':cycle.status}}</small></div><b>{{cycle.stamps}} / {{cycle.program?.stamps_per_reward||10}}</b></div><div class="customer-stamp-grid customer-stamp-grid-large"><span v-for="n in stampSlots(cycle)" :key="n" :class="{'stamp-filled':n<=cycle.stamps}">{{n<=cycle.stamps?'✓':' '}}</span></div><div class="customer-progress-caption"><span>{{progressPercent(cycle)}}% completado</span><span>{{Math.max(0,Number(cycle.program?.stamps_per_reward||10)-Number(cycle.stamps||0))}} sellos para completar</span></div><div class="customer-progress-track"><span :style="{width:progressPercent(cycle)+'%'}"></span></div><div class="customer-cycle-footer"><span>Saldo acumulado: <strong>{{money(cycle.remainder_amount)}}</strong></span><span v-if="cycle.status==='completed'" class="customer-complete-label">¡Tarjeta completada!</span></div></article></div><div v-else class="empty-inline">Aún no tienes ciclos activos. Realiza tu primera compra para comenzar.</div></section>
-   </div>
-   <section class="customer-account-card"><div class="panel-heading"><div><span class="eyebrow">MOVIMIENTOS</span><h2>Tu historial de sellos</h2></div></div><div v-if="data.movements?.length" class="data-table-wrap"><table class="data-table"><thead><tr><th>Movimiento</th><th>Sellos</th><th>Detalle</th><th>Fecha</th></tr></thead><tbody><tr v-for="m in data.movements" :key="m.id"><td>{{m.type}}</td><td>{{m.stamps_delta>0?'+':''}}{{m.stamps_delta||0}}</td><td>{{m.description||'—'}}</td><td>{{new Date(m.created_at).toLocaleString('es-PE')}}</td></tr></tbody></table></div><div v-else class="empty-inline">Todavía no hay movimientos.</div></section>
-   <section class="customer-account-card"><div class="panel-heading"><div><span class="eyebrow">COMPRAS</span><h2>Compras registradas</h2></div></div><div v-if="data.purchases?.length" class="data-table-wrap"><table class="data-table"><thead><tr><th>Fecha</th><th>Sucursal</th><th>Importe</th><th>Sellos</th></tr></thead><tbody><tr v-for="p in data.purchases" :key="p.id"><td>{{new Date(p.created_at).toLocaleString('es-PE')}}</td><td>{{p.branch?.name||'—'}}</td><td>{{money(p.amount)}}</td><td>{{p.stamps_awarded}}</td></tr></tbody></table></div><div v-else class="empty-inline">Aún no tienes compras.</div></section>
-   <section class="customer-account-card"><div class="panel-heading"><div><span class="eyebrow">TUS CANJES</span><h2>Recompensas utilizadas</h2></div></div><div v-if="data.redemptions?.length" class="data-table-wrap"><table class="data-table"><thead><tr><th>Recompensa</th><th>Sellos</th><th>Código</th><th>Fecha</th></tr></thead><tbody><tr v-for="r in data.redemptions" :key="r.id"><td>{{r.reward?.name||'Recompensa'}}</td><td>{{r.stamps_spent}}</td><td>{{r.code}}</td><td>{{new Date(r.redeemed_at).toLocaleString('es-PE')}}</td></tr></tbody></table></div><div v-else class="empty-inline">Todavía no has canjeado recompensas.</div></section>
-   <section class="customer-account-card"><div class="panel-heading"><div><span class="eyebrow">BENEFICIOS</span><h2>Recompensas disponibles</h2></div></div><div v-if="data.rewards?.length" class="customer-reward-grid"><article v-for="r in data.rewards" :key="r.id"><strong>{{r.name}}</strong><p>{{r.description||'Beneficio de tu programa'}}</p><span>{{r.stamp_cost}} sellos</span></article></div><div v-else class="empty-inline">Tu heladería aún no publicó recompensas.</div></section>
-   <p class="customer-account-foot">Tu tarjeta es personal y solo funciona en {{data.business?.name}}.</p>
+   <section class="club-hero">
+    <p class="club-business"><span class="avatar">{{initial(data.business?.name)}}</span>{{data.business?.name}}</p>
+    <h1>¡Hola, {{data.customer?.name?.split(' ')[0]}}!</h1>
+    <div class="club-balance"><b>{{totalStamps}}</b><span>{{totalStamps===1?'sello disponible':'sellos disponibles'}}</span></div>
+    <p v-if="readyRewards.length">Ya puedes canjear {{readyRewards.length===1?'un premio':readyRewards.length+' premios'}}.</p>
+    <p v-else-if="nextReward">Te {{nextReward.missing===1?'falta 1 sello':'faltan '+nextReward.missing+' sellos'}} para {{nextReward.name}}.</p>
+    <p v-else>Cada visita te acerca a tu próximo premio.</p>
+    <img :src="mascota" alt="" class="club-mascot">
+   </section>
+   <nav class="club-tabs" aria-label="Secciones de tu tarjeta"><button v-for="t in tabs" :key="t.id" type="button" :class="{'is-active':tab===t.id}" :aria-current="tab===t.id?'page':undefined" @click="tab=t.id"><AppIcon :name="t.icon" /><span>{{t.label}}</span><i v-if="t.id==='rewards'&&readyRewards.length">{{readyRewards.length}}</i></button></nav>
+
+   <section v-if="tab==='card'" class="club-section">
+    <button v-if="readyRewards.length" type="button" class="celebrate" @click="tab='rewards'"><AppIcon name="gift" :size="28" /><span><strong>¡Premio desbloqueado!</strong>{{readyRewards[0].name}}: pídelo en el mostrador.</span><AppIcon name="arrow" /></button>
+    <div v-if="data.cycles?.length" class="stamp-list"><StampCard v-for="cycle in data.cycles" :key="cycle.id" :cycle="cycle" /></div>
+    <EmptyState v-else title="Tu tarjeta está por empezar" text="Muestra tu QR en tu próxima compra para ganar tu primer sello."><button class="button button-accent" @click="tab='qr'">Ver mi QR</button></EmptyState>
+   </section>
+
+   <section v-else-if="tab==='rewards'" class="club-section">
+    <h2>Premios del club</h2>
+    <ul v-if="rewards.length" class="reward-list"><li v-for="r in rewards" :key="r.id" :class="{'is-ready':r.ready}">
+     <span class="reward-icon"><AppIcon name="gift" :size="24" /></span>
+     <div><strong>{{r.name}}</strong><small>{{r.description||'Beneficio de tu programa'}}</small><div class="progress"><span :style="{width:r.percent+'%'}"></span></div>
+      <small class="reward-state">{{r.used?'Ya canjeado en este ciclo':r.soldOut?'Agotado por ahora':r.ready?'¡Listo para canjear en el mostrador!':'Te faltan '+r.missing+' sellos'}}</small></div>
+     <b>{{r.stamp_cost}}<span>sellos</span></b>
+    </li></ul>
+    <EmptyState v-else title="Aún no hay premios publicados" text="Tu heladería todavía no publicó recompensas. Tus sellos se siguen acumulando." />
+    <h2>Premios que ya disfrutaste</h2>
+    <ul v-if="data.redemptions?.length" class="list"><li v-for="r in data.redemptions" :key="r.id"><span class="avatar avatar-pink"><AppIcon name="ticket" /></span><div class="list-body"><strong>{{r.reward?.name||'Recompensa'}}</strong><small>{{dateTime(r.redeemed_at)}} · Código {{r.code}}</small></div><b class="delta minus">−{{r.stamps_spent}}</b></li></ul>
+    <p v-else class="empty-line">Todavía no has canjeado recompensas.</p>
+   </section>
+
+   <section v-else-if="tab==='activity'" class="club-section">
+    <h2>Tus sellos</h2>
+    <ul v-if="data.movements?.length" class="list"><li v-for="m in data.movements" :key="m.id"><span class="avatar" :class="{'avatar-pink':m.stamps_delta<0}"><AppIcon :name="m.stamps_delta<0?'gift':'star'" /></span><div class="list-body"><strong>{{label(m.type)}}</strong><small>{{m.description||'—'}} · {{dateTime(m.created_at)}}</small></div><b class="delta" :class="{minus:m.stamps_delta<0}">{{m.stamps_delta>0?'+':''}}{{m.stamps_delta||0}}</b></li></ul>
+    <p v-else class="empty-line">Todavía no hay movimientos.</p>
+    <h2>Tus compras</h2>
+    <ul v-if="data.purchases?.length" class="list"><li v-for="p in data.purchases" :key="p.id"><span class="avatar"><AppIcon name="receipt" /></span><div class="list-body"><strong>{{money(p.amount)}}</strong><small>{{p.branch?.name||'—'}} · {{dateTime(p.created_at)}}</small></div><span class="tag" :class="p.status==='reversed'?'tag-off':'tag-points'">{{p.status==='reversed'?'Anulada':'+'+p.stamps_awarded+' sellos'}}</span></li></ul>
+    <p v-else class="empty-line">Aún no tienes compras.</p>
+   </section>
+
+   <section v-else class="club-section club-qr">
+    <h2>Tu código personal</h2>
+    <template v-if="qrImage"><p class="muted">Muéstralo al personal antes de registrar tu compra.</p><img class="qr-image" :src="qrImage" alt="Tu código QR personal"><strong>{{data.customer?.name}}</strong><small class="muted">{{data.customer?.phone}}</small><button class="button button-primary button-block" @click="downloadQr"><AppIcon name="download" />Descargar mi QR</button></template>
+    <EmptyState v-else title="Tu QR no está en este navegador" text="Cierra sesión y vuelve a ingresar con tu teléfono para generarlo." />
+   </section>
+   <p class="hint center">Tu tarjeta es personal y solo funciona en {{data.business?.name}}.</p>
   </template>
  </main>
 </template>
