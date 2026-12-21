@@ -1,5 +1,5 @@
 <script setup>
-import {computed,onMounted,ref} from 'vue'
+import {computed,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {apiRequest,setAccessToken,getBusinessId,setBusinessId} from './api'
 import AppIcon from './components/AppIcon.vue'
@@ -36,21 +36,34 @@ const quickNavigation=computed(()=>{
  return wanted.map(path=>visibleNavigation.value.find(item=>item.path===path)).filter(Boolean).slice(0,4)
 })
 const activeLabel=computed(()=>navigation.find(item=>item.path===route.path)?.label||'Panel')
-onMounted(async()=>{
+async function loadIdentity(){
+ identityLoaded.value=false
+ isSuperAdmin.value=false
+ userRole.value=''
  try{
   const me=await apiRequest('me')
   const rawSuperAdmin=me.user?.is_superadmin
   isSuperAdmin.value=rawSuperAdmin===true||rawSuperAdmin===1||rawSuperAdmin==='1'
-  const membershipRole=me.businesses?.find(b=>String(b.id)===String(getBusinessId()))?.pivot?.role||me.businesses?.[0]?.pivot?.role
+  const businesses=Array.isArray(me.businesses)?me.businesses:[]
+  const selectedBusiness=businesses.find(b=>String(b.id)===String(getBusinessId()))||businesses[0]
+  if(!isSuperAdmin.value&&selectedBusiness){
+   if(String(selectedBusiness.id)!==String(getBusinessId()))setBusinessId(selectedBusiness.id)
+  }
+  const membershipRole=selectedBusiness?.pivot?.role
   userRole.value=isSuperAdmin.value?'superadmin':(membershipRole||me.user?.role||'')
   sessionStorage.setItem('heladerias_club_user',JSON.stringify({...me.user,role:userRole.value,is_superadmin:isSuperAdmin.value}))
-  if(!isSuperAdmin.value&&me.businesses?.length&&!me.businesses.some(b=>String(b.id)===String(getBusinessId())))setBusinessId(me.businesses[0].id)
  }catch{
   const cached=JSON.parse(sessionStorage.getItem('heladerias_club_user')||'{}')
   isSuperAdmin.value=cached.is_superadmin===true||cached.is_superadmin===1||cached.is_superadmin==='1'
   userRole.value=isSuperAdmin.value?'superadmin':(cached.role||'')
  }finally{identityLoaded.value=true}
-})
+}
+watch(()=>route.name,async name=>{
+ const protectedRoute=['dashboard','affiliate','administrators','staff','account-settings','module'].includes(name)
+ if(!protectedRoute){identityLoaded.value=false;return}
+ if(!getAccessToken()){identityLoaded.value=false;return}
+ await loadIdentity()
+},{immediate:true})
 async function logout(){
  if(signingOut.value)return
  signingOut.value=true
