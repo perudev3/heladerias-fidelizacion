@@ -23,7 +23,8 @@ const router = createRouter({
     { path: '/panel/personal', name: 'staff', component: StaffView, meta: { requiresAuth: true } },
     { path: '/panel/cuenta', name: 'account-settings', component: AccountSettingsView, meta: { requiresAuth: true } },
     { path: '/panel/:module', name: 'module', component: ModuleView, meta: { requiresAuth: true } },
-    { path: '/:pathMatch(.*)*', redirect: '/panel' },
+    { path: '/landing', name: 'landing', component: () => import('./views/LandingView.vue') },
+  { path: '/:pathMatch(.*)*', redirect: '/panel' },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })

@@ -76,7 +76,7 @@ async function logout(){
 }
 </script>
 <template>
- <router-view v-if="['login','customer-club','customer-account'].includes(route.name)" />
+ <router-view v-if="['login','landing','customer-club','customer-account'].includes(route.name)" />
  <div v-else class="app-shell">
   <div v-if="menuOpen" class="scrim" @click="menuOpen=false"></div>
   <aside class="sidebar" :class="{'is-open':menuOpen}">
